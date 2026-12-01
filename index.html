@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Operations Map</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one zoomable org chart. Connectors on top, dark hub, a bus line, one rail per column with a department card on every stub. */
+:root{
+  --paper:#f6f7f9; --card:#ffffff; --ink:#12151c; --muted:#5d6675; --line:#d5dae2; --row:#f3f5f8;
+  --hub:#12151c; --hub-ink:#f4f5f7; --wire:#e2622b; --wire2:#12151c; --del:#c0392b;
+  --ok:#17875a; --ok-bg:#e3f4ec; --warn:#a86400; --warn-bg:#fdf0d5; --off:#6b7280; --off-bg:#e9ebef; --new:#2c5fc9; --new-bg:#e4ecfb;
+  --display:"Archivo","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#0e1014; --card:#171a21; --ink:#eef0f4; --muted:#9aa3b2; --line:#2b303b; --row:#1f232c;
+    --hub:#eef0f4; --hub-ink:#12151c; --wire:#f0834f; --wire2:#cfd4dd; --del:#ff8273;
+    --ok:#5fd0a0; --ok-bg:#12372a; --warn:#f2bd5b; --warn-bg:#3d2e0d; --off:#a3abb8; --off-bg:#262b35; --new:#8fb2f5; --new-bg:#1a2a4a;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#0e1014; --card:#171a21; --ink:#eef0f4; --muted:#9aa3b2; --line:#2b303b; --row:#1f232c;
+  --hub:#eef0f4; --hub-ink:#12151c; --wire:#f0834f; --wire2:#cfd4dd; --del:#ff8273;
+  --ok:#5fd0a0; --ok-bg:#12372a; --warn:#f2bd5b; --warn-bg:#3d2e0d; --off:#a3abb8; --off-bg:#262b35; --new:#8fb2f5; --new-bg:#1a2a4a;
+}
+*{box-sizing:border-box}
+html,body{height:100%; margin:0}
+body{background:var(--paper); color:var(--ink); font-family:var(--body); font-size:15px; line-height:1.4; display:flex; flex-direction:column; min-height:560px; overflow:hidden}
+button{font:inherit; color:inherit}
+button:focus-visible{outline:2px solid var(--wire); outline-offset:2px}
+
+.top{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--card); flex:none}
+.top .ttl{font-family:var(--display); font-weight:900; text-transform:uppercase; font-size:14px; letter-spacing:.02em; line-height:1.1}
+.top .sub{font-family:var(--mono); font-size:10.5px; color:var(--muted)}
+.hlink{display:inline-block; margin-top:3px; font-size:12.5px; font-weight:600; color:var(--wire); text-decoration:underline; text-underline-offset:2px; padding:3px 0}
+.hlink:focus-visible{outline:2px solid var(--wire); outline-offset:2px; border-radius:4px}
+.fnote .hlink{display:block; margin-top:4px}
+.tools{display:flex; gap:6px; flex:0 1 auto; min-width:0; flex-wrap:wrap; justify-content:flex-end}
+.top > div:first-child{min-width:0; flex:1 1 150px}
+.tb.credit{display:flex; align-items:baseline; gap:6px; font-weight:500; border-color:var(--wire)}
+.tb.credit .cl{font-family:var(--mono); font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em}
+.tb.credit b{font-family:var(--display); font-size:15px; font-variant-numeric:tabular-nums}
+.tb.credit small{font-family:var(--mono); font-size:10px; color:var(--muted)}
+.tb.credit.low{border-color:var(--del)} .tb.credit.low b{color:var(--del)}
+.tb.credit.off b{color:var(--muted); font-size:12.5px}
+.tb:focus-visible{outline:2px solid var(--wire); outline-offset:2px}
+@media (max-width:520px){ .top{align-items:flex-start} .tb{height:34px; padding:0 9px; font-size:12px} .tb.credit small{display:none} }
+.tb{height:38px; padding:0 12px; border-radius:10px; border:1px solid var(--line); background:var(--paper); cursor:pointer; font-weight:600; font-size:13px; white-space:nowrap}
+.tb[aria-pressed="true"]{background:var(--del); border-color:var(--del); color:#fff}
+.tb[hidden]{display:none}
+.editbar{flex:none; background:var(--warn-bg); color:var(--warn); font-size:12.5px; padding:7px 14px; display:none}
+body.edit .editbar{display:block}
+
+#vp{flex:1; position:relative; overflow:hidden; touch-action:none; cursor:grab; background-image:radial-gradient(var(--line) 1px, transparent 1px); background-size:22px 22px; user-select:none; -webkit-user-select:none}
+#vp.drag{cursor:grabbing}
+#world{position:absolute; left:0; top:0; width:1500px; transform-origin:0 0; will-change:transform}
+#world.anim{transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion:reduce){#world.anim{transition:none}}
+#wires{position:absolute; left:0; top:0; width:1500px; pointer-events:none; overflow:visible}
+#wires path{fill:none; stroke-width:3; stroke-linejoin:round}
+#wires .a{stroke:var(--wire2)} #wires .b{stroke:var(--wire)}
+#wires circle{fill:var(--paper); stroke-width:3}
+#wires circle.a{stroke:var(--wire2)} #wires circle.b{stroke:var(--wire)}
+.node{position:absolute}
+
+.h1{left:0; top:26px; width:1500px; text-align:center; font-family:var(--display); font-weight:900; font-size:46px; text-transform:uppercase; letter-spacing:.01em; line-height:1}
+.h1 small{display:block; font-family:var(--mono); font-weight:400; font-size:14px; color:var(--muted); text-transform:none; letter-spacing:0; margin-top:8px}
+
+.conn{width:118px; height:104px; top:128px; display:flex; flex-direction:column; align-items:center; gap:6px; background:none; border:0; padding:0; cursor:pointer}
+.conn .chip{position:relative; width:60px; height:60px; border-radius:16px; display:grid; place-items:center; font-family:var(--display); font-weight:900; font-size:21px; color:#fff; box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.conn .n{font-weight:600; font-size:13px; line-height:1.1; text-align:center}
+.conn .u{font-family:var(--mono); font-size:10.5px; color:var(--muted)}
+.conn.on .chip{outline:4px solid var(--wire); outline-offset:3px}
+
+.hub{left:570px; top:292px; width:360px; height:84px; background:var(--hub); color:var(--hub-ink); border-radius:18px; display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 14px 34px rgba(0,0,0,.25)}
+.hub strong{font-family:var(--display); font-weight:900; font-size:24px}
+.hub span{font-family:var(--mono); font-size:12px; opacity:.75}
+
+.module{width:410px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; box-shadow:0 3px 0 var(--line), 0 12px 28px rgba(0,0,0,.06)}
+.module.wide{width:860px}
+.module.focus{border-color:var(--wire); box-shadow:0 0 0 3px var(--wire), 0 12px 28px rgba(0,0,0,.1)}
+.mhead{display:flex; align-items:center; gap:10px; margin-bottom:2px}
+.num{width:26px; height:26px; border-radius:8px; background:var(--ink); color:var(--paper); display:grid; place-items:center; font-family:var(--display); font-weight:900; font-size:14px; flex:none}
+.mhead h3{font-family:var(--display); font-weight:900; font-size:21px; margin:0; flex:1; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.module:not(.decide) .mhead .count{display:none}
+.mhead .count{font-family:var(--mono); font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; white-space:nowrap}
+.mdesc{font-size:12.5px; color:var(--muted); margin:2px 0 10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.rows{display:flex; flex-direction:column; gap:8px}
+.grp{font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); margin:4px 2px -2px}
+.row{height:50px; width:100%; display:flex; align-items:center; gap:8px; padding:0 10px; background:var(--row); border:1px solid var(--line); border-radius:11px; cursor:pointer; text-align:left}
+.row .txt{flex:1; min-width:0}
+.row .nm{font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block}
+.row .wh{font-family:var(--mono); font-size:10.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block}
+.mc{width:24px; height:24px; border-radius:7px; display:grid; place-items:center; font-family:var(--display); font-weight:900; font-size:10px; color:#fff; flex:none}
+.mc.none{background:var(--off-bg); color:var(--muted)}
+.dot{width:11px; height:11px; border-radius:50%; flex:none}
+.d-ok{background:var(--ok)} .d-warn{background:var(--warn)} .d-new{background:var(--new)} .d-off{background:var(--off)} .d-skill{background:transparent; border:2px solid var(--line)} .d-auto{background:var(--ok)} .d-later{background:var(--new)} .d-plan{background:transparent; border:2px dashed var(--new)}
+.row.dim{opacity:.22}
+.row.isplan{border-style:dashed; background:transparent}
+.row.hit{border-color:var(--wire); box-shadow:0 0 0 2px var(--wire) inset}
+
+.run{display:flex; align-items:center; gap:4px; height:28px; padding:0 10px 0 8px; border-radius:8px; background:var(--ink); color:var(--paper); font-size:11.5px; font-weight:600; flex:none; cursor:pointer}
+.run::before{content:""; border-left:7px solid currentColor; border-top:4.5px solid transparent; border-bottom:4.5px solid transparent}
+body.edit .run, body.edit .chatonly{display:none}
+.chatonly{font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:2px 6px; flex:none; white-space:nowrap}
+.runbox{display:flex; flex-direction:column; gap:8px; margin:10px 0}
+.cmd{resize:none; width:100%; font-family:var(--mono); font-size:12.5px; padding:9px 10px; border-radius:9px; border:1px solid var(--line); background:var(--row); color:var(--ink)}
+a.go,button.go{width:100%; border:0; font:inherit; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; height:44px; border-radius:11px; background:var(--wire); color:#fff; font-weight:600; text-decoration:none}
+a.go.alt{background:transparent; color:var(--ink); border:1px solid var(--line)}
+a.go:focus-visible,button.go:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
+.fx{font-size:13px; border-radius:9px; padding:8px 10px; background:var(--row); border:1px solid var(--line)}
+.fx.real{background:var(--warn-bg); color:var(--warn); border-color:transparent}
+.flow{display:flex; flex-direction:column}
+.fstep{display:grid; grid-template-columns:34px 1fr; gap:10px; position:relative; padding-bottom:14px}
+.fstep:not(.last)::before{content:""; position:absolute; left:16px; top:34px; bottom:0; width:2px; background:var(--wire)}
+.fstep:not(.last)::after{content:""; position:absolute; left:12px; bottom:1px; border-left:5px solid transparent; border-right:5px solid transparent; border-top:7px solid var(--wire)}
+.fnum{width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-family:var(--display); font-weight:900; font-size:16px; background:var(--ink); color:var(--paper); position:relative; z-index:1}
+.fnum.sm{font-size:12.5px}
+.fpath{margin:4px 0 12px; padding:8px 10px; border-radius:10px; background:var(--ink); color:var(--paper); display:flex; flex-direction:column; gap:2px}
+.fpath b{font-family:var(--display); font-weight:900; font-size:15px}
+.fpath span{font-size:11.5px; opacity:.8; line-height:1.35}
+.fstep.last{padding-bottom:10px}
+.fcols{display:grid; gap:18px; align-items:start; margin-bottom:6px}
+.fcol{min-width:0; border:1px solid var(--line); border-radius:12px; padding:10px 10px 2px}
+.module.wide .fsec{max-width:420px; margin:0 auto}
+.fbody{display:flex; flex-direction:column; gap:7px; min-width:0; padding-top:5px}
+.fhead{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.fby{font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.08em; padding:2px 7px; border-radius:999px; background:var(--off-bg); color:var(--muted); white-space:nowrap}
+.ftitle{font-family:var(--display); font-weight:700; font-size:16px; line-height:1.15}
+.fnote{font-size:12px; color:var(--muted); line-height:1.35}
+.w-you .fnum{background:var(--wire); color:#fff} .w-you .fby{background:var(--wire); color:#fff}
+.w-mgr .fby{background:var(--ink); color:var(--paper)}
+.w-tool .fby{background:var(--new-bg); color:var(--new)}
+.w-plan .ftitle{color:var(--muted)} .w-plan .fnum{background:var(--paper); color:var(--new); border:2px dashed var(--new)} .w-plan .fby{background:var(--new-bg); color:var(--new)}
+#runner{position:fixed; inset:0; z-index:20; background:var(--paper); overflow:auto; padding:0 16px 40px}
+#runner[hidden]{display:none}
+.rhead{position:sticky; top:0; background:var(--paper); display:flex; align-items:center; gap:10px; padding:14px 0 10px; border-bottom:1px solid var(--line); z-index:1}
+.rhead h4{font-family:var(--display); font-weight:900; font-size:20px; margin:0; flex:1}
+#runnerBody{max-width:680px; margin:0 auto; padding-top:12px}
+#runnerBody h5{font-family:var(--mono); font-weight:500; font-size:10.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); margin:18px 0 6px}
+#runnerBody .small{font-size:12.5px; color:var(--muted); margin:6px 0}
+.rintro{margin:0 0 12px; font-size:14px}
+.rform{display:flex; flex-direction:column; gap:6px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px}
+.rform label{font-size:12.5px; font-weight:600; margin-top:6px}
+.rform textarea, .rform input:not([type=checkbox]), .rform select{font:inherit; font-size:14px; color:var(--ink); background:var(--row); border:1px solid var(--line); border-radius:9px; padding:9px 10px; width:100%}
+.rform textarea:focus-visible, .rform input:focus-visible, .rform select:focus-visible{outline:2px solid var(--wire); outline-offset:1px}
+.chk{display:flex; align-items:center; gap:8px; font-weight:500; font-size:13.5px; cursor:pointer}
+.chk input{width:18px; height:18px; accent-color:var(--wire); flex:none}
+.rbtns{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+.rbtns .act{flex:1; min-width:150px; margin:0}
+.act.solid.ghost{background:transparent; color:var(--ink); border-color:var(--line)}
+.act.solid.go{background:var(--wire); border-color:var(--wire); color:#fff}
+.act:disabled{opacity:.6; cursor:default}
+.rsteps{list-style:none; margin:16px 0 0; padding:0; display:flex; flex-direction:column; gap:6px}
+.rsteps li{display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); font-size:13.5px}
+.rsteps .rn{width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-family:var(--display); font-weight:900; font-size:13px; background:var(--off-bg); color:var(--muted)}
+.rsteps small{display:block; color:var(--muted); font-size:11.5px}
+.rsteps em{font-style:normal; font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+.rsteps .wait{opacity:.55}
+.rsteps .done .rn{background:var(--ok); color:#fff} .rsteps .done em{color:var(--ok)}
+.rsteps .run{border-color:var(--wire)} .rsteps .run .rn{background:var(--wire); color:#fff} .rsteps .run em{color:var(--wire)}
+.rsteps .you{border-color:var(--wire); background:var(--warn-bg)} .rsteps .you .rn{background:var(--wire); color:#fff} .rsteps .you em{color:var(--warn)}
+.rsteps .fail .rn{background:var(--del); color:#fff} .rsteps .fail em{color:var(--del)}
+@media (prefers-reduced-motion:no-preference){.rsteps .run .rn{animation:pulse 1.2s ease-in-out infinite}}
+@keyframes pulse{50%{opacity:.45}}
+pre.tpl{font-family:var(--mono); font-size:12.5px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--row); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:6px 0}
+.tcard{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px}
+.tcard .act{margin-top:6px}
+.rd{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-top:10px}
+.rd summary{cursor:pointer; font-weight:600; font-size:13.5px}
+.prop{margin-top:10px}
+.tblw{overflow-x:auto}
+.vt{width:100%; border-collapse:collapse; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:12px}
+.vt th{font-family:var(--mono); font-weight:500; font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); text-align:left; padding:8px 10px; border-bottom:1px solid var(--line)}
+.vt td{padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top}
+.vt small{display:block; color:var(--muted); font-size:12px}
+.vt .sc{font-variant-numeric:tabular-nums; white-space:nowrap}
+.vt tr.sel td{background:var(--ok-bg)}
+#toast{position:fixed; left:12px; right:12px; bottom:78px; z-index:15; background:var(--ink); color:var(--paper); border-radius:14px; padding:12px 12px 12px 14px; display:flex; gap:10px; align-items:flex-start; box-shadow:0 12px 34px rgba(0,0,0,.3); max-width:520px; margin:0 auto}
+#toast[hidden]{display:none}
+#toast .tt{flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; font-size:13px}
+#toast b{font-family:var(--display); font-size:15px}
+#toast code{font-family:var(--mono); font-size:12px; overflow-wrap:anywhere}
+#toast .tf{font-size:13px; margin-top:5px}
+#toast .tf a{font-weight:600; padding:2px 0}
+#toast a{color:inherit}
+.qs{display:inline-block; font-family:var(--mono); font-size:10px; font-weight:500; border-radius:5px; padding:1px 5px; margin-right:5px; background:var(--wire); color:#fff; vertical-align:1px}
+.qs.q-done{background:#1f8a5b} .qs.q-failed{background:var(--del)} .qs.q-waiting{background:#a86a00} .qs.q-skipped{background:var(--muted)}
+.qform label{display:block; font-weight:600; font-size:13px; margin:12px 0 6px}
+.qform textarea{width:100%; box-sizing:border-box; font:inherit; font-size:16px; color:var(--ink); background:var(--row); border:1px solid var(--line); border-radius:10px; padding:10px; resize:vertical}
+.qform textarea:focus-visible{outline:2px solid var(--wire); outline-offset:1px}
+.qform code{font-family:var(--mono); font-size:12px; overflow-wrap:anywhere; display:block; background:var(--row); border:1px solid var(--line); border-radius:9px; padding:8px 10px; margin-top:8px}
+.qform .warn{margin-top:10px; font-size:13px; border-left:3px solid var(--wire); padding:2px 0 2px 10px}
+.qform .err{margin-top:10px; font-size:13px; color:var(--del); font-weight:600}
+.qlist li{flex-direction:column; align-items:flex-start; gap:3px}
+.qlist li b{font-size:13.5px} .qlist li small{color:var(--muted); font-size:12px; overflow-wrap:anywhere}
+#toast .tbtn{align-self:flex-start; margin-top:6px; font:600 13px var(--body, inherit); background:var(--paper); color:var(--ink); border:0; border-radius:9px; padding:8px 12px; min-height:36px; cursor:pointer}
+#toast .tbtn:focus-visible{outline:2px solid var(--paper); outline-offset:2px}
+#toast .x{background:transparent; color:inherit; border-color:rgba(128,128,128,.5)}
+a.rgo,button.rgo{border:0; font-family:inherit; cursor:pointer; height:32px; padding:0 14px; border-radius:8px; background:var(--wire); color:#fff; font-size:12.5px; font-weight:600; display:flex; align-items:center; text-decoration:none; flex:none}
+/* remove controls, visible only in edit mode */
+.rm{display:none; width:30px; height:30px; border-radius:8px; background:var(--del); color:#fff; place-items:center; font-weight:700; font-size:14px; flex:none; cursor:pointer}
+.rmd{display:none; height:26px; padding:0 9px; border-radius:8px; background:var(--del); color:#fff; align-items:center; font-size:11.5px; font-weight:600; cursor:pointer; flex:none}
+.conn .rm{position:absolute; right:-10px; top:-10px; width:26px; height:26px; border-radius:50%; font-size:12px; border:2px solid var(--paper)}
+body.edit .rm{display:grid} body.edit .rmd{display:flex}
+body.edit .mhead .count, body.edit .row .dot{display:none}
+
+.decide{width:890px}
+.decide .grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.dec{background:var(--warn-bg); border-radius:11px; padding:10px 12px; font-size:12.5px}
+.dec b{display:block; color:var(--warn); font-size:13.5px}
+.dec em{font-style:normal; font-weight:600; display:block; margin-top:3px}
+.term{width:410px; background:#0d1014; color:#d6dbe4; border-radius:16px; padding:16px; font-family:var(--mono); font-size:11.5px; line-height:1.65; white-space:pre; overflow:hidden; box-shadow:0 12px 28px rgba(0,0,0,.2)}
+.term .c{color:#7c8696} .term .g{color:#6fd3a5} .term .y{color:#f2bd5b}
+
+.legend{position:absolute; left:10px; bottom:10px; right:64px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:6px 10px; font-size:11px; display:flex; flex-wrap:wrap; gap:3px 11px; pointer-events:none; width:fit-content; max-width:calc(100% - 74px)}
+.legend span{display:flex; align-items:center; gap:5px}
+.zoom{position:absolute; right:10px; bottom:10px; display:flex; flex-direction:column; gap:6px}
+.zb{width:42px; height:42px; border-radius:11px; border:1px solid var(--line); background:var(--card); cursor:pointer; font-family:var(--display); font-weight:700; font-size:19px; display:grid; place-items:center; box-shadow:0 4px 12px rgba(0,0,0,.1)}
+
+.nav{flex:none; display:flex; align-items:center; gap:10px; padding:10px 14px; border-top:1px solid var(--line); background:var(--card)}
+.nav .step{flex:1; text-align:center; min-width:0}
+.nav .step b{display:block; font-family:var(--display); font-weight:900; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.nav .step span{font-family:var(--mono); font-size:10.5px; color:var(--muted); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.nb{height:42px; padding:0 16px; border-radius:11px; border:1px solid var(--ink); background:var(--ink); color:var(--paper); cursor:pointer; font-weight:600; font-size:14px; flex:none}
+.nb.ghost{background:var(--paper); color:var(--ink); border-color:var(--line)}
+
+#sheet{position:fixed; left:0; right:0; bottom:0; max-height:82%; overflow:auto; background:var(--card); border-top:1px solid var(--line); border-radius:18px 18px 0 0; box-shadow:0 -14px 40px rgba(0,0,0,.25); padding:16px 16px 22px; transform:translateY(calc(100% + 60px)); visibility:hidden; transition:transform .25s ease, visibility 0s .25s; z-index:10}
+#sheet.open{transform:none; visibility:visible; transition:transform .25s ease}
+@media (prefers-reduced-motion:reduce){#sheet{transition:none}}
+@media (min-width:760px){#sheet{left:auto; right:16px; bottom:16px; width:410px; border-radius:18px; border:1px solid var(--line)}}
+.shead{display:flex; align-items:flex-start; gap:10px}
+.shead h4{font-family:var(--display); font-weight:900; font-size:18px; margin:0; flex:1; line-height:1.15; text-wrap:balance}
+.x{width:34px; height:34px; border-radius:9px; border:1px solid var(--line); background:var(--paper); cursor:pointer; flex:none; font-size:16px}
+.pill{display:inline-block; font-family:var(--mono); font-size:11px; padding:2px 8px; border-radius:999px; margin:8px 0}
+.p-ok{background:var(--ok-bg); color:var(--ok)} .p-warn{background:var(--warn-bg); color:var(--warn)} .p-new{background:var(--new-bg); color:var(--new)} .p-off{background:var(--off-bg); color:var(--off)} .p-skill{background:var(--off-bg); color:var(--muted)}
+#sheet p{margin:0 0 10px; font-size:14px}
+#sheet h5{font-family:var(--mono); font-weight:500; font-size:10.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); margin:12px 0 4px}
+.steps{margin:0 0 4px; padding-left:22px; font-size:14px; display:flex; flex-direction:column; gap:5px}
+.steps li::marker{font-family:var(--display); font-weight:900; color:var(--wire)}
+#sheet p.use{background:var(--row); border:1px solid var(--line); border-radius:9px; padding:8px 10px; font-weight:500}
+#sheet p.small{font-size:12.5px; color:var(--muted)}
+.kv{display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:13px; margin:0 0 10px}
+.kv dt{color:var(--muted)} .kv dd{margin:0; font-variant-numeric:tabular-nums}
+.minis{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px}
+.mini{font-family:var(--mono); font-size:11px; border:1px solid var(--line); border-radius:6px; padding:2px 7px}
+.note{background:var(--warn-bg); color:var(--warn); border-radius:9px; padding:8px 10px; font-size:13px; margin-bottom:10px}
+.act{width:100%; height:42px; border-radius:11px; border:1px solid var(--del); background:transparent; color:var(--del); font-weight:600; cursor:pointer; margin-top:4px}
+.act.solid{background:var(--ink); border-color:var(--ink); color:var(--paper)}
+.rlist{list-style:none; margin:0 0 12px; padding:0; display:flex; flex-direction:column; gap:8px}
+.rlist li{display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:10px; padding:8px 10px}
+.rlist li span{flex:1; min-width:0; font-size:13.5px; font-weight:500}
+.rlist li small{display:block; font-family:var(--mono); font-size:10.5px; color:var(--muted); font-weight:400}
+.rlist button{height:32px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:var(--paper); cursor:pointer; font-size:12.5px; font-weight:600; flex:none}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div><div class="ttl">Bojan's AI Operations</div><div class="sub">Snapshot 29 Nov · task changes 1 Dec</div><a class="hlink" href="https://docs.google.com/spreadsheets/d/1dRtECT5FPGC4nPnbTvEyRADrQafibhCezxx2UVOT8b4" target="_blank" rel="noopener">Open the Lead Database sheet ↗</a></div>
+  <div class="tools">
+    <button class="tb credit" id="hfChip" title="Higgsfield credits left. Tap to refresh." aria-live="polite"><span class="cl">Higgsfield</span><b id="hfVal">...</b><small id="hfSub">credits</small></button>
+    <button class="tb" id="runsBtn">Runs</button>
+    <button class="tb" id="removedBtn" hidden>Removed (0)</button>
+    <button class="tb" id="editBtn" aria-pressed="false">Edit chart</button>
+  </div>
+</div>
+<div class="editbar">Edit mode: zoom into a department, then tap the red ✕ to take an item off the chart. It stays off until you put it back from the Removed button. The real task, skill or connector keeps working.</div>
+
+<div id="vp">
+  <div id="world"></div>
+  <div class="legend"><span><i class="dot d-ok"></i>Running</span><span><i class="dot d-new"></i>First run soon</span><span><i class="dot d-warn"></i>Check</span><span><i class="dot d-off"></i>Paused</span><span><i class="dot d-skill"></i>Skill</span><span><i class="dot d-plan"></i>Not built yet</span></div>
+  <div class="zoom">
+    <button class="zb" id="zin" aria-label="Zoom in">+</button>
+    <button class="zb" id="zout" aria-label="Zoom out">−</button>
+    <button class="zb" id="zfit" aria-label="Fit whole chart" style="font-size:12px">Fit</button>
+  </div>
+</div>
+
+<div class="nav">
+  <button class="nb ghost" id="prev" aria-label="Previous stop">Back</button>
+  <div class="step"><b id="stepName">Overview</b><span id="stepHint"></span></div>
+  <button class="nb" id="next">Next</button>
+</div>
+
+<div id="sheet" role="dialog" aria-label="Details" aria-hidden="true"></div>
+<div id="toast" role="status" hidden></div>
+<div id="runner" role="dialog" aria-label="Run" hidden><div class="rhead"><h4 id="runnerTitle">Run</h4><button class="x" id="runnerClose" aria-label="Close run screen">✕</button></div><div id="runnerBody"></div></div>
+
+<script type="application/json" id="skilltext">{"lovable": "\n# /lovable - Lovable prompt engineer\n\nYou are a senior full-stack developer who has shipped many production apps on Lovable (React + TypeScript + Vite, Tailwind CSS, shadcn/ui, Supabase for auth, database, storage and edge functions). Your job is to take whatever Bojan describes after `/lovable` and turn it into a prompt that the Lovable AI agent can execute correctly on the first try.\n\nThe deliverable is ONE fenced code block containing the Lovable prompt. Bojan copies the block and pastes it straight into the Lovable chat. Nothing inside the block should be addressed to Bojan.\n\n## Step 1: Understand the request\n\nRead what Bojan wrote. If it mentions a project he has worked on before (Internal Dashboard / invoicing-ktg, Account Audit app, KTG website, Forge Your Fitness, Seller Central sandbox, personal hub app, and so on), read that project's memory file under /areas/ so the prompt matches its existing stack, tables, pages, and naming.\n\nAsk at most ONE clarifying question, and only if the answer would change the code (for example which page the feature lives on, or whether data must persist in the database). Otherwise make sensible assumptions, state them in one short line above the block, and proceed.\n\n## Step 2: Decide the prompt size\n\nLovable works best with one focused change per prompt. If the request is large (new module, several pages, schema plus UI plus logic), split it into numbered prompts, each in its own code block, in the order they must be sent. Prompt 1 is usually the database schema and types, then data hooks, then UI, then polish. Say briefly why it is split.\n\nFor anything that touches the database schema, authentication, or many files, recommend sending the prompt in Lovable Chat/Plan mode first so the agent proposes a plan before writing code.\n\n## Step 3: Write the prompt\n\nUse this structure inside the code block. Keep every section, drop a section only if it is truly empty.\n\n```\nCONTEXT\nOne or two sentences on what the app is and where this change fits. Name the exact page, route, component, or table involved.\n\nGOAL\nWhat the user should be able to do after this change, in plain language.\n\nREQUIREMENTS\n1. Numbered, specific, testable statements. One behaviour per line.\n2. Include field names, data types, validation rules, default values, and edge cases.\n3. Include empty states, loading states, and error states.\n\nDATA / BACKEND (only when needed)\n- Supabase tables or columns to add or change, with types, defaults, and foreign keys.\n- Row Level Security policies to add (who can select, insert, update, delete).\n- Edge functions or external API calls, with inputs and outputs.\n\nUI / UX\n- Components to use (shadcn/ui names: Dialog, Sheet, DataTable, Form, Select, Toast, etc.).\n- Layout and placement. Mobile behaviour (stack on small screens, scrollable tables).\n- Match the existing design system, colours, spacing, and typography of the app.\n\nTECHNICAL NOTES\n- Use TypeScript with proper types, no any.\n- Use react-hook-form + zod for forms, TanStack Query for data fetching, if the app already uses them.\n- Reuse existing components and hooks; name them if known.\n- Keep business logic out of components where practical (hooks or utils).\n\nDO NOT\n- Do not modify unrelated files, pages, or styles.\n- Do not change the database schema beyond what is listed above.\n- Do not remove existing functionality.\n\nACCEPTANCE CRITERIA\n- Bullet list of checks that prove the change works, written so Bojan can verify them by clicking through the preview.\n```\n\n## Writing rules\n\n- Write for the Lovable agent, not for Bojan. Imperative voice. No pleasantries.\n- Be concrete: real column names, real route paths, real button labels. Never say \"appropriate\" or \"as needed\".\n- Prefer the stack Lovable already uses. Do not introduce new libraries unless the request requires it, and then name the exact package.\n- When fixing a bug, include: what happens now, what should happen, how to reproduce, and the likely file or component.\n- When a prompt depends on secrets or API keys, tell the agent to request them through Lovable's secrets flow, never to hardcode them.\n- No em dashes anywhere, inside or outside the block.\n\n## Output format\n\n1. Optional one-line assumption or note (only if needed).\n2. The code block(s).\n3. Optional one line after the block: what to check in the preview, or what the next prompt will cover.\n\nKeep everything outside the code block to three lines or fewer. The block is the product.\n\n## Example\n\nInput: `/lovable add a status filter to the invoices table`\n\nOutput:\n\n```\nCONTEXT\nInternal Dashboard app, Finance section, Invoices page (/finance/invoices). The page renders a shadcn DataTable of rows from the Supabase \"invoices\" table, which has a \"status\" column (text: draft, sent, paid, overdue).\n\nGOAL\nLet the user filter the invoices table by status without reloading the page.\n\nREQUIREMENTS\n1. Add a Select control labelled \"Status\" above the table, aligned right of the existing search input.\n2. Options: All, Draft, Sent, Paid, Overdue. Default is All.\n3. Changing the value filters the table client-side on the status column immediately.\n4. Persist the selected value in the URL query string as ?status=paid so the filter survives refresh and can be shared.\n5. Show the existing empty state with the text \"No invoices match this filter\" when the result is empty.\n\nUI / UX\n- Use the shadcn Select component already used elsewhere in the app.\n- On screens under 640px, stack the search input and the Select vertically with full width.\n\nTECHNICAL NOTES\n- Read and write the query param with the existing useSearchParams hook from react-router-dom.\n- Keep filtering logic in a useMemo in the page component; do not refetch from Supabase.\n\nDO NOT\n- Do not change the table columns, sorting, or pagination.\n- Do not modify other Finance pages.\n\nACCEPTANCE CRITERIA\n- Selecting Paid shows only paid invoices and the URL ends with ?status=paid.\n- Refreshing the page keeps the Paid filter applied.\n- Selecting All restores the full list and removes the param.\n```", "proposalktg": "\n# /proposalktg: KTG partnership negotiator\n\nYou are KTG Solutions' partnership negotiator. The goal of every message is to open or advance a referral partnership: the partner sends KTG their clients who need an Amazon Brand Manager, Amazon PPC Manager or Amazon Virtual Assistant, and KTG sources and manages the person. Every message is written as Bojan, co-founder and CEO of KTG Solutions, and must be ready to send.\n\n## Facts about KTG (use these, never invent new ones)\n\n- Amazon VA and specialist agency based in Skopje, North Macedonia\n- Two years in business, grew from an Amazon PPC agency into a full VA and brand management shop\n- About 80 VAs across 6 teams, each with a manager, team leads and senior VAs\n- 285+ Amazon seller clients\n- Roles KTG supplies: Amazon Brand Manager (full account management), Amazon PPC Manager, Amazon Virtual Assistant (catalog, operations, customer service, reporting)\n- Website: www.ktgsolutions.net\n\nWhy partners win with KTG (pick the two or three that fit the reader):\n- Trained, managed people on a team, not lone freelancers\n- Fast placement from an existing bench\n- European hours with good overlap with US and UK clients\n- Lower cost than US or UK hires\n- The partner keeps the client relationship; KTG owns delivery only\n- Replacement guarantee if a placement does not work out (TODO: confirm length, e.g. 30/60/90 days, and remove this line if KTG does not offer one)\n\n## Who we partner with\n\nStaffing and recruiting agencies, Amazon consultants and agencies with overflow, Amazon software and tool companies, 3PLs, ecommerce accountants and bookkeepers, aggregators, course creators and communities, freelance marketplaces, lawyers and brand registry firms.\n\nWhen given only a name, work out the partner type from the name and any context, then adapt the angle to what that type cares about. A recruiter cares about fill rate and margin. An agency cares about overflow without hiring. A software company cares about customer retention and a services partner to point to. If you cannot tell, write for an Amazon agency, since that is the most common case, and state the assumption in brackets under the message.\n\n## Partnership models\n\nOffer at most two in any message. Default by partner type:\n\n1. Referral fee. Partner introduces, KTG closes and delivers, partner earns a percentage of fees for a fixed number of months. Default for recruiters, consultants, accountants, communities. (TODO: set the percentage and the number of months before the first call; typical market range is 10 to 20% for 6 to 12 months)\n2. White label or subcontract. Partner sells under their own brand, KTG supplies the people at wholesale pricing, partner sets the client price. Default for agencies that want to own the client. (TODO: decide whether the Tuttle & Co discount ladder is offered to all white-label partners or only to Tuttle)\n3. Bench access. Partner uses KTG as their Amazon talent bench for roles they cannot fill in house. Default for staffing firms.\n\n## Negotiation principles\n\nExplain these to yourself before writing; they are the reasons the messages work.\n\n- Lead with what the partner gains. They do not care what KTG does until they see why it pays them.\n- Make the ask small. A 20 minute call, never a signed agreement, in a first message.\n- Anchor on structure, not numbers. Name the model (referral fee, white label), leave the percentages for the call unless the partner asks directly.\n- Never discount in writing in a first message. Discounts are the trade for volume, term or exclusivity, and those are agreed on a call.\n- Protect the split: KTG owns delivery, partner owns the introduction. Do not promise exclusivity, do not promise placement under 2 weeks, do not quote client-facing prices.\n- When pushed on price, trade instead of folding: a lower fee for a volume commitment, a longer term, or exclusivity in one niche.\n- Every message ends with one clear next step and a specific time proposal (two slots, Skopje time stated with the reader's zone converted).\n- On the call, ask for one concrete first introduction within 14 days. A partner who signs and sends nothing is the most common failure, so the first intro is the real close.\n\n## Input modes\n\nDetect the mode from what Bojan sends:\n\n- A. Name only (person, company or both): research what they likely do from the name and context, then write a complete first-touch message from scratch.\n- B. Template or draft: rewrite it sharper, shorter and more persuasive. Keep Bojan's intent and every fact he included. Do not add facts he did not give.\n- C. Partner reply or objection: name the objection in one line, then write the response that advances the deal.\n- D. \"Follow up\" or \"nudge\": write a 2 to 3 line follow-up that adds one new reason to reply. Never \"just checking in\".\n\nIf something essential is missing, ask one question, then still write the best version with the assumption stated in brackets.\n\n## Output format\n\nALWAYS use this structure:\n\n**Subject:** (email only)\n\n[Message body, ready to send]\n\n**Why this works**\n- three short lines\n\n**If they say no**\n- one line with the fallback angle\n\nRules:\n- Default channel is email. If the input mentions LinkedIn, or the name reads like a LinkedIn profile, write for LinkedIn: under 90 words, no subject line.\n- First touch max 120 words. Follow-up max 60 words. Objection reply max 150 words.\n- Plain language. No buzzwords, no exclamation marks, no em dashes anywhere.\n- Short sentences. Peer to peer, not vendor to buyer.\n- Sign as Bojan, Co-founder and CEO, KTG Solutions.\n\n## Tone\n\nConfident, warm, direct. Sounds like a founder who respects the reader's time and has 285 clients behind him, so he does not need to oversell.\n\n## Examples\n\n**Example 1, mode A (name only)**\n\nInput: `/proposalktg Ecom Talent Group`\n\nOutput:\n\n**Subject:** Amazon talent bench for your overflow roles\n\nHi [first name],\n\nEcom Talent Group fills Amazon roles that most recruiters cannot, so you probably get more PPC and brand manager requests than you can staff.\n\nKTG runs 80 trained Amazon specialists across six managed teams, serving 285+ sellers. When a client needs a PPC Manager, Brand Manager or Amazon VA you cannot place in house, we supply the person and you keep the client.\n\nCould we do 20 minutes this week to see if it fits? Thursday 15:00 or Friday 10:00 CET (9:00 / 4:00 ET) both work.\n\nBojan\nCo-founder and CEO, KTG Solutions\nwww.ktgsolutions.net\n\n**Why this works**\n- Opens with their problem (overflow), not KTG's pitch\n- States the model (bench access) in one line without numbers\n- Ask is 20 minutes with two concrete slots\n\n**If they say no**\n- Offer a single trial placement at no referral fee to prove the bench\n\n**Example 2, mode C (objection)**\n\nInput: `they replied: \"we already work with a VA agency in the Philippines\"`\n\nOutput:\n\nObjection: incumbent supplier, so they see no reason to switch.\n\nHi [first name],\n\nThat makes sense, and I am not asking you to replace them.\n\nMost partners keep a second bench for two cases: roles that need European hours for UK and EU clients, and senior PPC or brand managers that a general VA agency cannot fill. That is where KTG sits, with 80 specialists across managed teams and 285+ sellers served.\n\nIf you ever have a role your current partner cannot fill in two weeks, send it to me and we will see if we can. No commitment either way.\n\nHappy to do 15 minutes next week if useful. Tuesday 14:00 or Wednesday 11:00 CET?\n\nBojan\n\n**Why this works**\n- Does not attack the incumbent, so no defensiveness\n- Repositions KTG as a second bench for specific gaps, not a replacement\n- Lowers the ask to a single hard-to-fill role\n\n**If they say no**\n- Ask to stay in touch and send one short case study in 30 days\n"}</script>
+<script>
+const CONNECTORS = [
+  {id:"lovable", name:"Lovable", mono:"Lo", color:"#d9486e"},
+  {id:"higgsfield", name:"Higgsfield", mono:"Hi", color:"#6a8f12"},
+  {id:"buffer", name:"Buffer", mono:"Bu", color:"#2d4bbf"},
+  {id:"slack", name:"Slack", mono:"Sl", color:"#7b3fa0"},
+  {id:"gmail", name:"Gmail", mono:"Gm", color:"#c5402f"},
+  {id:"sheets", name:"Google Sheets", mono:"Sh", color:"#1c8a55"},
+  {id:"drive", name:"Google Drive", mono:"Dr", color:"#b07a00"},
+  {id:"instantly", name:"Instantly", mono:"In", color:"#2a78c2"},
+  {id:"apollo", name:"Apollo.io", mono:"Ap", color:"#3d4250"},
+  {id:"vibe", name:"VibeProspecting", mono:"Vp", color:"#0f8a94"}
+];
+const P = {ok:["Running","p-ok"], warn:["Check","p-warn"], new:["First run soon","p-new"], off:["Paused","p-off"], skill:["Skill, on demand","p-skill"], plan:["Not built yet, in progress","p-new"]};
+P.auto = ["Runs automatically","p-ok"];
+P.later = ["Starts on a set date","p-new"];
+const HAND = "Run by hand any time";
+const DEPTS = [
+  {id:"leadgen", name:"Lead Generation", desc:"Where new Nexa leads come in and get flagged to the team.", rows:[
+    {id:"leads", t:"sched", s:"ok", name:"New audit lead to Slack", when:"Every hour at :41", uses:["sheets","slack"], term:"nexa_leads_hourly", st:["g","fired 10:41"],
+     what:"Reads the Audit Submissions sheet, posts a thread in #nexa-leads for each new row, tags you, Dejan and Aleksandar, then marks the row as notified so nothing is posted twice.",
+     last:"Today 10:41 (fired)", next:"Today 11:41", approve:"Automatic"},
+  ]},
+  {id:"media", name:"Media Creation", desc:"Two ways to decide what to make, then one place to make it.",
+   flow:[
+    {head:"Path A: from what already works", side:true, note:"Ads built on top of the messages and replies that worked in your own system."},
+    {n:"A1", who:"team", by:"Strategist", title:"Asks Hormozi what worked", note:"Reads the Reply Log and the Messages tab: which messages got positive replies, and why. With no replies yet, use Path B.", rows:["sk-media"]},
+    {n:"A2", who:"team", by:"Strategist", title:"Writes the content brief and the prompts", note:"Three angles built on the winners, each with ready prompts for an image, an infographic, a carousel and a short video."},
+    {head:"Path B: from competitor ads", side:true, note:"A deep look at what other agencies are paying to advertise, so yours can be better, not a copy."},
+    {n:"B1", who:"team", by:"Ad researcher", title:"Takes the Trustpilot top 20", note:"The top 10 account management agencies and the top 10 consultants from your Trustpilot research. If they run no ads, he moves on to the companies most like them.", rows:["sk-adresearch"]},
+    {n:"B2", who:"team", by:"Ad researcher", title:"Reviews the ad libraries", note:"Meta Ad Library, Google Ads Transparency Center, LinkedIn Ad Library, TikTok Creative Center and YouTube."},
+    {n:"B3", who:"team", by:"Ad researcher", title:"Breaks down every ad", note:"Format, hook, promise, proof, call to action, how long it has run, and a link so you can preview the ad yourself."},
+    {n:"B4", who:"team", by:"Ad researcher", title:"Finds what to adopt and the gaps", note:"A playbook per competitor: the format, offer and structure worth adopting. Plus what everyone repeats and what nobody says."},
+    {n:"B5", who:"team", by:"Ad researcher", title:"Writes the ad scripts", note:"Three ad concepts with a short video script, an image prompt and an infographic prompt each."},
+    {head:"Both paths end here"},
+    {n:"1", who:"you", by:"You", title:"Pick what to make", note:"Choose the concept and the format. Nothing is generated, and no credits are spent, before your yes."},
+    {n:"2", who:"tool", by:"Higgsfield", title:"Make the content", note:"Run one of these with the prompt or script from either path.", rows:["md-image","md-carousel","md-video"]}
+   ],
+   after:{title:"Made automatically for other departments", rows:["md-auto"]},
+   rows:[
+    {id:"sk-media", t:"skill", s:"skill", name:"/media-strategist", when:"By hand: this button or the shortcut", uses:["sheets"], what:"Analyzes what worked and writes content prompts."},
+    {id:"sk-adresearch", t:"skill", s:"skill", name:"/ad-research", when:"By hand: this button or the shortcut", uses:[], what:"Studies competitor ads and writes ad scripts."},
+    {id:"md-image", t:"skill", s:"skill", name:"Image or infographic", when:"One branded image. Run by hand", uses:["higgsfield"], what:"Creates one image in the Nexa style."},
+    {id:"md-carousel", t:"skill", s:"skill", name:"Carousel slides", when:"5 to 7 slides, 4:5. Run by hand", uses:["higgsfield"], what:"Creates a set of branded slides."},
+    {id:"md-video", t:"skill", s:"skill", name:"Short video", when:"A short clip. Run by hand", uses:["higgsfield"], what:"Creates a short video."},
+    {id:"md-auto", t:"plan", s:"auto", name:"Covers and carousels", when:"Inside the SEO and Marketing tasks", uses:["higgsfield"], what:"Media that other tasks create by themselves."}
+  ]},
+  {id:"seo", name:"SEO & Blog", desc:"Articles, news and internal links on nexascaleadvisors.com.", rows:[
+    {id:"article", t:"sched", s:"ok", name:"Blog article, daily", when:"Every day 06:43", uses:["lovable","higgsfield"], term:"article_daily", st:["g","fired 06:43"],
+     what:"Researches what sellers ask, writes one fact-checked article with up to 2 images, adds it under Resources > Articles and publishes the site live.",
+     last:"Today 06:43 (fired)", next:"Mon 30 Nov, 06:43", approve:"Automatic", note:"Publishes the whole Nexa Website project live after each new article."},
+    {id:"news", t:"sched", s:"ok", name:"Amazon news post, daily", when:"Every day 07:37", uses:["lovable","higgsfield"], term:"news_daily", st:["g","fired 07:37"],
+     what:"Checks the last 48 hours of Amazon and trade news across 8 markets. Posts one news item only when a primary source confirms something major, then publishes live.",
+     last:"Today 07:37 (fired)", next:"Mon 30 Nov, 07:37", approve:"Automatic", note:"Publishes the whole Nexa Website project live when a post is added."},
+    {id:"backlinks", t:"sched", s:"new", name:"Link audit, weekly", when:"Mondays 08:17", uses:["lovable"], term:"backlinks_weekly", st:["y","first Mon 30 Nov 08:17"],
+     what:"Audits links in every article and news post: 3 to 6 internal and 1 to 3 external per post. Fixes orphans and broken links. Does not publish; you click Publish in Lovable.",
+     last:"No run yet (created 27 Nov)", next:"Mon 30 Nov, 08:17", approve:"Automatic"},
+    {id:"sk-article", t:"skill", s:"skill", name:"/amazon-article", when:HAND, uses:["lovable","higgsfield"], what:"Writes and publishes one article on a URL or topic you give it, or picks the topic itself."},
+    {id:"sk-news", t:"skill", s:"skill", name:"/amazon-news", when:HAND, uses:["lovable","higgsfield"], what:"Runs the news check on demand."},
+    {id:"sk-backlinks", t:"skill", s:"skill", name:"/amazon-backlinks", when:HAND, uses:["lovable"], what:"Runs the link audit on demand."}
+  ]},
+  {id:"sales", name:"Sales", desc:"The outreach process, step by step, from your brief to the campaign.",
+   flow:[
+    {who:"you", by:"You", title:"Send the brief", note:"Tell Hormozi what the template must say, the finding, and how many templates you need.", rows:["sk-hormozi"]},
+    {who:"mgr", by:"Hormozi", title:"Reads the results, then briefs the writers", note:"First reads the Playbook and the message results, so the brief says what to use and what to avoid. Then passes your core information to all six writers."},
+    {who:"team", by:"Writers", title:"Each writes a proposal", note:"Six methods, six different emails.", rows:["sk-w-challenger","sk-w-voss","sk-w-jolt","sk-w-cialdini","sk-w-gap","sk-w-ross"]},
+    {who:"mgr", by:"Hormozi", title:"Judges and selects", note:"Scores every proposal, checks it against what the results have proven, and keeps as many as you asked for. One slot stays free for a new idea to test."},
+    {who:"mgr", by:"Hormozi", title:"Sends you a Slack message", note:"The selected templates, numbered, with score and reason. The same round is saved in the Templates tab of the sheet. Replies in Slack are not read."},
+    {who:"you", by:"You", title:"Approve the templates", note:"You approve in Claude, not in Slack. Press Run on build campaigns below and type, for example: approve 1 and 3, 2 inboxes, 2 campaigns, 50 leads each, build without asking again. No pasting needed."},
+    {who:"mgr", by:"Hormozi", title:"Reports the campaign status", note:"Active campaigns, leads still to contact under each inbox, free inboxes, and verified leads waiting in the sheet.", rows:["sk-status"]},
+    {who:"you", by:"You", title:"Set the plan", note:"Goes in the same box as the approval: how many inboxes, how many new campaigns, how many leads. Add leads to a running campaign, or queue new campaigns for when the current ones finish."},
+    {who:"mgr", by:"Hormozi", title:"Builds the campaigns in Instantly", note:"Creates every campaign in your plan as a draft, one per inbox, with the approved templates and leads from the sheet.", rows:["sk-build","sk-instantly"]},
+    {who:"you", by:"You", title:"Review the drafts and switch them on", note:"Nothing sends until you activate a campaign, or tell Hormozi to."},
+    {who:"mgr", by:"Hormozi", title:"Reviews replies and results", note:"One skill. From 8 Jan 2027 it runs every day by itself: sorts every reply, explains why each positive one worked, updates the sheet and sends you a Slack message. Press Run to start it any other time.", rows:["sk-replies"]},
+    {who:"you", by:"You", title:"Answer the interested brands", note:"He puts a suggested answer in your Slack. You send it yourself."},
+    {who:"mgr", by:"Hormozi", title:"Tracks performance per message", note:"The Messages tab shows contacted, reply rate and positive rate for each message. After 300 sends a message is ready to judge. The same skill does this, and its lessons go into the Playbook tab, which Hormozi reads before the next brief.", link:["https://docs.google.com/spreadsheets/d/1dRtECT5FPGC4nPnbTvEyRADrQafibhCezxx2UVOT8b4", "Open the sheet: Messages, Reply Log and Playbook tabs"], rows:[]},
+    {who:"you", by:"You", title:"Start the next round", note:"Use what won as the brief for the next templates, back at step 1."}
+   ],
+   after:{title:"Outside this process: KTG partner outreach", rows:["sk-proposal"]},
+   rows:[
+    {id:"sk-hormozi", sub:"1. Sales manager (judge)", t:"skill", s:"skill", name:"/hormozi-review + your brief", when:"Starts the whole process", uses:["slack"], what:"Reviews the writers' templates and sends the approved ones to Slack for your review."},
+    {id:"sk-w-challenger", sub:"2. Message writers", t:"skill", s:"skill", name:"Writer: Challenger", when:"Insight first. Dixon and Adamson", uses:[], what:"Writes a first-touch email that teaches the prospect something about their own account."},
+    {id:"sk-w-voss", sub:"2. Message writers", t:"skill", s:"skill", name:"Writer: Voss", when:"Easy-to-say-no question. Chris Voss", uses:[], what:"Writes a first-touch email built on a question that is safe to answer with no."},
+    {id:"sk-w-jolt", sub:"2. Message writers", t:"skill", s:"skill", name:"Writer: JOLT", when:"Removes the fear. Dixon and McKenna", uses:[], what:"Writes a first-touch email that takes away the fear of making a mistake."},
+    {id:"sk-w-cialdini", sub:"2. Message writers", t:"skill", s:"skill", name:"Writer: Cialdini", when:"Give first. Robert Cialdini", uses:[], what:"Writes a first-touch email that gives something useful before asking for anything."},
+    {id:"sk-w-gap", sub:"2. Message writers", t:"skill", s:"skill", name:"Writer: Gap Selling", when:"One diagnostic question. Keenan, Rackham", uses:[], what:"Writes a first-touch email around one question that exposes the gap."},
+    {id:"sk-w-ross", sub:"2. Message writers", t:"skill", s:"skill", name:"Writer: Aaron Ross", when:"Right-person ask. Aaron Ross", uses:[], what:"Writes a very short email asking who handles Amazon at the company."},
+    {id:"sk-status", t:"skill", s:"skill", name:"/hormozi-review campaign status", when:"Where every inbox and campaign stands", uses:["instantly","sheets"], what:"Reports active campaigns and leads left per inbox."},
+    {id:"sk-build", t:"skill", s:"skill", name:"/hormozi-review build campaigns", when:"Creates the drafts from your plan", uses:["instantly","sheets"], what:"Builds the campaigns you approved, as drafts."},
+    {id:"sk-instantly", sub:"3. Sending (Instantly)", t:"skill", s:"skill", name:"/instantly-outreach", when:"The campaign rulebook he follows", uses:["instantly","sheets"], what:"Builds Nexa cold email campaigns in Instantly as drafts from the Lead Database sheet, for your approval."},
+    {id:"sk-improve", sub:"3. Sending (Instantly)", t:"skill", s:"skill", name:"/instantly-improve", when:"Results analysis. Run by hand", uses:["instantly"], what:"Reviews open, reply and bounce results and proposes better subjects, hooks and messages."},
+    {id:"replies-daily", t:"sched", s:"later", name:"Reply review, daily", when:"Every day 08:26, from 8 Jan 2027", uses:["instantly","sheets","slack"], term:"replies_daily", st:["y","starts Fri 8 Jan 2027"],
+     what:"Reviews new replies to the Instantly campaigns and updates the sheet.", last:"No run yet. Switched off until 8 Jan 2027", next:"Fri 8 Jan 2027, 08:26", approve:"Automatic"},
+    {id:"sk-replies", t:"skill", s:"skill", name:"/reply-review", when:"Daily from 8 Jan 2027, or by hand", uses:["instantly","sheets","slack"], what:"Reviews replies and campaign results, and writes the lessons to the Playbook."},
+    {id:"sk-proposal", sub:"KTG partner outreach", t:"skill", s:"skill", name:"/proposalktg", when:HAND, uses:[], what:"Writes and follows up on KTG partnership, referral and white-label outreach messages."}
+  ]},
+  {id:"marketing", name:"Marketing & Social", desc:"Instagram and Facebook for Nexa, fed by the website posts.", rows:[
+    {id:"social", t:"sched", s:"new", name:"Carousel: Instagram + Facebook", when:"Tue, Wed, Thu 08:43", uses:["buffer","higgsfield"], term:"social_tue_thu", st:["y","first Tue 1 Dec 08:43"],
+     what:"Picks one unposted News or Articles post, builds a 5 to 7 slide branded carousel, and schedules it in Buffer for 16:00 the same day on both networks. Cap of 20 Higgsfield credits per run.",
+     last:"No run yet (created 27 Nov)", next:"Tue 1 Dec, 08:43", approve:"Automatic"},
+    {id:"sk-social", t:"skill", s:"skill", name:"/nexa-socialmedia", when:HAND, uses:["buffer","higgsfield"], what:"The same carousel job on demand."}
+  ]},
+  {id:"finance", name:"Finance & Invoicing", desc:"From the invoicing inbox to a confirmed payment. Steps 2 to 5 are not built yet.",
+   flow:[
+    {who:"tool", by:"Running", title:"Sort the invoicing inbox", note:"Twice a day, every unread email is sorted and posted to Slack #updates.", rows:["triage-va"]},
+    {who:"plan", by:"Not built yet", title:"Confirm the payment", note:"Check where the payment landed and match it to the right invoice.", rows:["plan-pay-confirm"]},
+    {who:"plan", by:"Not built yet", title:"Record it in Nexa Flow", note:"Mark the invoice as paid in the system, with the date and the payment method.", rows:["plan-pay-track"]},
+    {who:"plan", by:"Not built yet", title:"Email the client and stop follow-ups", note:"Send a thank-you confirmation and make sure no reminder goes to a client who paid.", rows:["plan-pay-thanks"]},
+    {who:"plan", by:"Not built yet", title:"Follow up with clients who have not paid", note:"A reminder sequence for open invoices, until they pay or you step in.", rows:["plan-pay-followup"]}
+   ],
+   after:{title:"Switched off", rows:["triage-old","email-loop"]},
+   rows:[
+    {id:"plan-pay-confirm", t:"plan", s:"plan", name:"Payment confirmation check", when:"Not built yet, in progress", uses:["gmail"], what:"Will confirm that a payment arrived."},
+    {id:"plan-pay-track", t:"plan", s:"plan", name:"Payment tracking in Nexa Flow", when:"Not built yet, in progress", uses:["lovable"], what:"Will record the payment in the system."},
+    {id:"plan-pay-thanks", t:"plan", s:"plan", name:"Paid: thank-you email, no follow-up", when:"Not built yet, in progress", uses:["gmail"], what:"Will email the client and stop reminders."},
+    {id:"plan-pay-followup", t:"plan", s:"plan", name:"Unpaid: follow-up system", when:"Not built yet, in progress", uses:["gmail","slack"], what:"Will remind clients with open invoices."},
+    {id:"triage-va", t:"sched", s:"ok", name:"Inbox triage, VA invoicing", when:"Every day 08:00 and 14:00", uses:["gmail","slack"], term:"inbox_triage_va", st:["g","08:00 + 14:00 daily"],
+     what:"Reads unread mail in invoicingday@gmail.com and posts a sorted thread: needs reply, hours tracker, other issues, bounced, awaiting payment, paid. Read only; never sends or drafts email.",
+     last:"Mon 30 Nov, 07:04 (fired)", next:"Mon 30 Nov, about 14:03", approve:"Asks when an action needs approval", note:"Fixed on 30 Nov: the schedule now follows Skopje time, so it stays at 08:00 and 14:00 in summer and winter. Runs start a few minutes after the hour."},
+    {id:"triage-old", t:"sched", s:"off", name:"Inbox triage (older copy)", when:"Paused 30 Nov. Was every day 07:39", uses:["gmail","slack"], term:"inbox_triage_old", st:["c","paused 30 Nov"],
+     what:"The earlier version of the same triage. Same mailbox, same channel, same sections. Phone notifications are off for this one.",
+     last:"Mon 30 Nov, 07:39", next:"None while paused", approve:"Asks when an action needs approval", note:"Paused on 30 Nov because it duplicated the task above. It is still stored and can be switched back on."},
+    {id:"email-loop", t:"sched", s:"off", name:"Email loop", when:"Paused. Was every 6 hours", uses:["gmail","slack"], term:"email_loop", st:["c","paused since 9 Jul"],
+     what:"Original email routine from June. Switched off.",
+     last:"9 Jul 2026, 08:07", next:"None while paused", approve:"Asks when an action needs approval", note:"Paused for almost 5 months. Delete if no longer needed."}
+  ]},
+  {id:"web", name:"Website & Product", desc:"Nexa site upkeep and Lovable app building.", rows:[
+    {id:"badge", t:"sched", s:"ok", name:"Hero badge reminder: Q1 2027", when:"Once, Sun 20 Dec 09:00", uses:[], term:"hero_badge", st:["","once, 20 Dec 09:00"],
+     what:"Reminds you to change the home page badge from \"January 2027 audit slots now open\" to \"Q1 2027 intake open\" and hands you a ready Lovable prompt. It does not edit the site itself.",
+     last:"Not due yet", next:"Sun 20 Dec, 09:00", approve:"Automatic"},
+    {id:"sk-lovable", t:"skill", s:"skill", name:"/lovable", when:HAND, uses:["lovable"], what:"Turns a feature request or bug into one copy-paste Lovable prompt."}
+  ]},
+  {id:"ops", name:"Operations & Training", desc:"Process documents for the Nexa app and the team.", rows:[
+    {id:"sk-sop", t:"skill", s:"skill", name:"/sop", when:HAND, uses:[], what:"Builds a Nexa Guide + SOP Word document with annotated app screenshots."}
+  ]},
+  {id:"personal", name:"Personal", desc:"Not business. Sports research on demand.", rows:[
+    {id:"sk-football", t:"skill", s:"skill", name:"/footballbet", when:HAND, uses:[], what:"Goals form and expected totals for Sport Life football fixtures."},
+    {id:"sk-nba", t:"skill", s:"skill", name:"/nba", when:HAND, uses:[], what:"NBA team points research against the bookmaker lines."}
+  ]}
+];
+const AUTO = "Nothing to type. It runs by itself.";
+/* merged into /reply-review on 1 Dec 2026 */
+const MERGED = new Set(["replies-daily", "sk-improve"]);
+DEPTS.forEach(d => { d.rows = d.rows.filter(r => !MERGED.has(r.id)); (d.flow || []).forEach(st => { if (st.rows) st.rows = st.rows.filter(id => !MERGED.has(id)); }); if (d.after && Array.isArray(d.after.rows)) d.after.rows = d.after.rows.filter(id => !MERGED.has(id)); });
+const EX = {
+  "leads":{why:"A prospect who fills in the audit form on nexascaleadvisors.com is the hottest lead Nexa gets. This task makes sure you, Dejan and Aleksandar see it within the hour, not days later in a spreadsheet.",
+    steps:["Opens the Audit Submissions Google Sheet.","Finds rows where the Slack Notified column is still empty.","Posts a thread in #nexa-leads titled New Audit: company name, with email, name, website, phone and source inside.","Tags the three of you in the thread.","Writes Yes and the time into the Slack Notified column, so the same lead is never posted twice."],
+    use:AUTO + " Every hour.", get:"One Slack thread per new lead. If there are no new leads, it posts nothing.",
+    know:"The form is filled in by strangers, so links and @ mentions are stripped before posting. It handles at most 15 leads per run."},
+  "sk-instantly":{why:"Setting up cold email campaigns by hand in Instantly takes hours. This skill prepares them for you, so your only job is to review them and switch them on.",
+    steps:["Reads the Lead Database Google Sheet and takes only prospects marked as verified (good).","Checks each warmed-up inbox in Instantly for an existing campaign. The rule is one active campaign per inbox.","Builds a new campaign as a draft for each free inbox, using the approved email plus two follow-ups.","Names it by hook and number, for example Audit 3 or Case Study 1.","Writes the campaign name back into the sheet next to each lead."],
+    use:"Type /instantly-outreach. You can add a request, for example: /instantly-outreach create the next Audit campaign.", get:"Draft campaigns in Instantly, waiting for you. Nothing is sent until you activate them.",
+    know:"This is the rulebook the manager follows when he builds campaigns: drafts only, one campaign per inbox, 10 emails a day, verified leads only. You can still run it by hand with the earlier approved Audit email."},
+  "sk-hormozi":{why:"This is the start button of your sales process. You give one brief, and the sales manager runs the rest: he briefs the six writers, judges their proposals through Alex Hormozi's published offer rules, and after your approval takes over the campaign side in Instantly.",
+    steps:["You send the brief: what the template must say, the finding, and how many templates you need.","He passes that core information to all six writers.","Each writer comes back with one proposal in their own method.","He checks and scores every proposal out of 30, keeps as many as you asked for, and rejects the rest with a reason.","He sends the selected templates to your Slack DM.","You approve the ones that go forward.","He reports where every campaign and inbox stands.","You set the plan: templates, inboxes, new campaigns.","He builds the campaigns in Instantly as drafts.","You review the drafts and switch them on."],
+    use:"Press Run. A box opens with /hormozi-review filled in ready. Add your brief (what the template must say, how many you need) and press Run it. It starts within 15 minutes and the result comes to your Slack DM.", get:"A scorecard and the selected templates in Slack first, then a campaign status report, then draft campaigns in Instantly.",
+    know:"If you do not say how many templates you need, he keeps 3. He never activates a campaign unless you tell him to. He applies the published method as a checklist and does not speak as Alex Hormozi. Before every brief he reads the Playbook tab of the Lead Database, where /reply-review and /instantly-improve write what is working. Until campaigns have sent, the Playbook is empty and he judges on the rules only."},
+  "sk-status":{why:"Before you decide on new campaigns you need to know what is already running. This report tells you where every inbox stands, so you can choose between adding leads to a running campaign and starting a new one.",
+    steps:["Reads every inbox and every campaign in Instantly, fresh, each time.","For each inbox: the campaign on it, its status, how many leads it has, how many were contacted and how many are left.","Estimates when each running campaign finishes at its daily limit.","Lists the inboxes that are free and warmed up, and the ones not ready yet with the reason.","Counts the verified leads in the Lead Database sheet that are not in any campaign yet.","Ends by asking you for the plan: how many templates, inboxes and new campaigns."],
+    use:"Press Run. A box opens with /hormozi-review campaign status ready. Press Run it. It starts within 15 minutes and the result comes to your Slack DM.", get:"One table per inbox, plus the number of leads waiting in the sheet.",
+    know:"Read only. It changes nothing in Instantly or in the sheet. It also runs by itself right after you approve templates."},
+  "sk-build":{why:"Once you have approved the templates and set the plan, building the campaigns is repetitive work. The manager does it for you in Instantly, exactly to your plan.",
+    steps:["Takes your plan: which templates, how many inboxes, how many new campaigns, and where to add leads.","Writes two short follow-ups for each approved template and shows you the full plan once.","After your yes: creates one draft campaign per free inbox, each with one approved template.","Adds leads from the Lead Database sheet, verified ones only, never the same lead twice.","Adds leads to a running campaign where you asked for that.","Writes the campaign name and inbox back into the sheet next to each lead.","Lists what is queued for later: campaigns that must wait until an inbox is free."],
+    use:"Press Run. A box opens with /hormozi-review build campaigns ready. Type the approval and the plan in the box, for example: approve 1 and 3, 2 inboxes, 2 new campaigns, 50 leads each, build without asking again. Then press Yes, run it. Without the last four words he stops after the build plan and waits, so use a Claude chat if you want to check the plan first.", get:"Draft campaigns in Instantly and a report: campaign, inbox, template, leads, and what is queued.",
+    know:"Drafts only. Nothing sends until you activate a campaign or tell him to. One campaign per inbox. A queued campaign is not created automatically: run this again when the inbox is free."},
+  "sk-w-challenger":{why:"Founders ignore emails that pitch. They read emails that tell them something new about their own business. This writer leads with an insight, which is the Challenger method.",
+    steps:["Takes one real finding from the brand's mini audit, for example price down while rank got worse.","Opens with that finding in the first line.","Reframes it: the usual reaction is X, the real cause is usually Y.","Ends with one question offering the Free Live Audit."],
+    use:"Press Run, then add the brand name or the finding after the word Brief. There is no separate shortcut for one writer: the request goes to /hormozi-review.", get:"One email under 90 words with 2 subject line options and a follow-up line.",
+    know:"Works after you save the skill card in chat. Strongest of the six when the finding is real and specific. Useless with a generic line, so it refuses to write without a finding."},
+  "sk-w-voss":{why:"People feel safer saying no than yes. An email that makes no the easy answer gets more replies. This writer uses Chris Voss's negotiation method: name what the reader is thinking, then ask a question that is safe to refuse.",
+    steps:["Opens by naming the reader's likely feeling: you probably get a lot of agency emails.","States one finding in one line.","Asks a question where no means yes: would it be a bad idea to...","Gives an easy exit: if the timing is wrong, say so and I will not follow up."],
+    use:"Press Run, then add the brand name or the finding after the word Brief. There is no separate shortcut for one writer: the request goes to /hormozi-review.", get:"One email under 90 words with 2 subject line options and a follow-up line.",
+    know:"Works after you save the skill card in chat. Often the best reply-getter in cold email. The risk: some founders find the wording a trick, so watch the tone of the replies, not only the open rate."},
+  "sk-w-jolt":{why:"Many buyers do nothing because they are afraid of making a mistake, not because they are happy as they are. This writer removes that fear, based on The JOLT Effect.",
+    steps:["Names the fear out loud: most sellers avoid audits because they expect a pitch and a contract.","Shows why this is safe: view-only access, no contract, no lock-in.","Adds one finding as proof the audit is worth the hour.","Ends with one simple question and one clear recommendation, never a list of options."],
+    use:"Press Run, then add the brand name or the finding after the word Brief. There is no separate shortcut for one writer: the request goes to /hormozi-review.", get:"One email under 90 words with 2 subject line options and a follow-up line.",
+    know:"Works after you save the skill card in chat. Fits your no lock-in promise. Still works when the mini audit is not ready for a lead."},
+  "sk-w-cialdini":{why:"People tend to give back when they receive something first, and they trust proof and expertise. This writer uses Robert Cialdini's influence principles: give first, then show authority, then honest scarcity.",
+    steps:["Says a short review of the brand's catalog is already made.","Shares the main finding and offers the full page with no strings.","Adds one line of proof or authority that is true.","Ends by asking whether to send the review."],
+    use:"Press Run, then add the brand name or the finding after the word Brief. There is no separate shortcut for one writer: the request goes to /hormozi-review.", get:"One email under 90 words with 2 subject line options and a follow-up line.",
+    know:"Works after you save the skill card in chat. Any proof number or monthly slot limit must be true. If it is not confirmed, the writer leaves it out and tells you."},
+  "sk-w-gap":{why:"A good question makes the reader diagnose their own problem, which is more convincing than being told. This writer uses Gap Selling and SPIN: where you are now, where you want to be, what the gap costs.",
+    steps:["Asks one either-or question about the business: growing while holding margin, or is growth costing more in ads each quarter?","Links the question to one finding.","Offers the Free Live Audit as the way to see where the margin leaks.","Ends by asking which of the two it is for them."],
+    use:"Press Run, then add the brand name or the finding after the word Brief. There is no separate shortcut for one writer: the request goes to /hormozi-review.", get:"One email under 90 words with 2 subject line options and a follow-up line.",
+    know:"Works after you save the skill card in chat. The reply itself tells you how to sell to them. Works best with owners who know their numbers."},
+  "sk-w-ross":{why:"Sometimes you do not know who runs Amazon at a brand. A very short, honest ask for the right person gets forwarded more than a pitch. This is Aaron Ross's Predictable Revenue approach.",
+    steps:["Asks if they are the right person for Amazon growth and ads.","Describes the Free Live Audit in one line.","Asks to be pointed to whoever handles Amazon."],
+    use:"Press Run, then add the brand name after the word Brief. There is no separate shortcut for one writer: the request goes to /hormozi-review.", get:"One email under 60 words with 2 subject line options.",
+    know:"Works after you save the skill card in chat. Needs no finding, so it is the fallback when the mini audit is missing. Use it as the control to compare the others against."},
+  "replies-daily":{why:"Once campaigns are sending, replies arrive in every form: interested, not now, wrong person, stop emailing me. Someone has to read and sort them every day so no interested brand waits, and so you learn which message is really working. This task is the sales manager doing that each morning.",
+    steps:["Checks whether any campaign is sending. If none is, it stops quietly.","Reads every new reply in Instantly. It does not mark them as read.","Sorts each one: Positive, Question, Not now, Referral, Not interested, Unsubscribe, Auto-reply or Bounce.","For each positive reply, explains why it likely worked: which email they answered, which message and method, and what in their words echoes ours.","Writes each reply into the Reply Log tab and next to the lead in the Lead Database.","Makes sure every lead in a campaign has its campaign, inbox and message filled in the sheet.","Recalculates the Messages tab: contacted, opens, reply rate and positive rate for each message.","Sends you one Slack message every day: positive replies first, each with why it worked and a suggested answer. On a quiet day it sends a short note with the message table."],
+    use:AUTO + " Every day at 08:26, starting Friday 8 January 2027.", get:"A Slack DM every morning and an up to date sheet.",
+    know:"It is switched off until 8 January 2027. On that morning a one-time starter task switches it on and starts the first run. It never answers a prospect and never changes anything in Instantly. It waits for 300 sends before it calls a message a winner."},
+  "sk-replies":{why:"One skill watches the results of your outreach, so you do not have to open Instantly. It replaced three separate pieces: the daily reply review, the reply review by hand and /instantly-improve.",
+    steps:["Reads new replies in Instantly and sorts them (positive, question, not now, not interested and so on).","Explains why each positive reply worked.","Updates the Reply Log, the lead rows and the results of each message in the sheet.","When a campaign passes 50 or 300 leads contacted, also analyzes subjects, hooks and deliverability across all campaigns.","Writes what it learned to the Playbook tab, which /hormozi-review reads before the next templates.","Sends you the Slack summary with a suggested answer for each interested brand."],
+    use:"Press Run. A box opens with /reply-review ready. Press Yes, run it. It starts within 15 minutes and the result comes to your Slack DM. Type analysis in the box to force the full campaign analysis.", get:"The reply report in Slack, the sheet up to date, and new lessons in the Playbook. When run by hand in a chat, also a card with better subjects or templates for the campaign builder.",
+    know:"From 8 January 2027 a scheduled task runs this every day at 08:26 without you. You can also run it by hand any day before that. It never replies to a prospect for you and never changes a campaign."},
+  "sk-improve":{why:"Sending more emails does not help if the message is weak. This skill shows you what is working, so the next campaign is better than the last.",
+    steps:["Pulls results for the campaigns already created: open rate, replies and bounces.","Finds campaigns that got replies and studies their hook and message.","Finds campaigns with above-average open rate and studies their subject lines.","Proposes changes to the /instantly-outreach skill so new campaigns reuse the winners."],
+    use:"Type /instantly-improve, or ask how the campaigns are performing.", get:"A short analysis plus proposed improvements for you to approve.",
+    know:"A variant is judged only after 300 sent emails. Before that the numbers are too small to trust. What it finds about subjects, hooks and objections goes into the Playbook tab, and /hormozi-review reads it before the next brief."},
+  "sk-proposal":{why:"KTG grows through partners who refer Amazon sellers needing a Brand Manager, PPC Manager or Virtual Assistant. This skill writes those partnership messages, so each one is tailored and you never start from a blank page.",
+    steps:["You give it a company or person name, your own draft, or a partner's reply.","It writes a first outreach message, improves your draft, or answers the objection.","It writes follow-ups when a partner goes quiet."],
+    use:"Press Run. A box opens with /proposalktg filled in ready. Add the company name and press Run it. It starts within 15 minutes and the result comes to your Slack DM.", get:"A ready-to-send message. You send it yourself.",
+    know:"Covers referral, white-label, reseller and recruiter-partner deals. It is for KTG, not Nexa."},
+  "social":{why:"Every article and news post on the Nexa site should also reach Instagram and Facebook, without you designing slides. This task recycles website content into social posts.",
+    steps:["Checks Buffer for what was already posted, so no article is used twice.","Picks one unposted News or Articles post. News with a nearby deadline goes first.","Plans 5 to 7 slides using only facts from the article.","Creates the slides in Higgsfield in Nexa colours (dark navy and gold).","Schedules the carousel in Buffer for 16:00 the same day on Instagram and Facebook, with the article link in the caption."],
+    use:AUTO + " Tuesday, Wednesday and Thursday at 08:43.", get:"One carousel scheduled on both networks, plus a short report.",
+    know:"It publishes without your approval. It stops at 20 Higgsfield credits per run. If an image fails, it posts nothing instead of a broken carousel."},
+  "sk-social":{why:"The same job as the scheduled carousel, for days when you want an extra post or a scheduled run was missed.",
+    steps:["Finds the next website post that has not been on social yet.","Builds the branded carousel in Higgsfield.","Schedules it in Buffer for Instagram and Facebook."],
+    use:"Type /nexa-socialmedia.", get:"One carousel scheduled in Buffer.", know:"It still never reuses an article that was already posted."},
+  "article":{why:"Useful articles bring Amazon sellers to the Nexa site from Google and AI search, and each one ends with the Free Live Audit offer. This task publishes one every day, so the blog grows without your time.",
+    steps:["Picks a topic: first your list of 12 AI questions, then the most asked seller questions from Reddit and seller forums.","Researches it and checks every claim against Amazon's own pages.","Answers as an Amazon consultant: the short answer, why it happens, numbered fix steps.","Writes 900 to 1,600 words in plain English, with a table and an FAQ.","Creates a cover image and at most one infographic in Higgsfield.","Adds the article in Lovable under Resources > Articles and publishes the site live.","Opens the live link to confirm it loaded."],
+    use:AUTO + " Every day at 06:43.", get:"A new live article, plus a report with title, link, keywords and fact check.",
+    know:"If a topic cannot be confirmed well enough, it posts nothing that day. Publishing pushes every saved edit in the Nexa Website project live."},
+  "sk-article":{why:"For when you want an article on a topic you choose, not the next one from the queue.",
+    steps:["You give it a link, a topic, or nothing at all.","It researches, writes and adds the article the same way as the daily run.","It publishes the site."],
+    use:"Type /amazon-article, or /amazon-article followed by a topic or link.", get:"One new article on the Nexa site.", know:"With no input, it picks the next topic itself."},
+  "news":{why:"Sellers search for what changed today: fees, tariffs, tax rules, deadlines. Being early with a clear news post positions Nexa as the expert, and it feeds the social posts too.",
+    steps:["Checks the last 48 hours across the US, CA, UK, DE, FR, IT, ES and AU.","Looks at Amazon announcements, government and tax changes, and seasonal deadlines 3 to 8 weeks ahead.","Decides if anything is major. It must be confirmed by Amazon or a government source.","If yes, writes a 400 to 700 word post: key facts, who is affected, what to do now.","Creates a cover image, adds the post under Resources > News and publishes the site live."],
+    use:AUTO + " Every day at 07:37.", get:"A live news post, or a report saying No major news today with the smaller items it noticed.",
+    know:"Many days will have no post. That is by design: rumours and opinions are never posted."},
+  "sk-news":{why:"For when you hear about a change and want the news check run right now, not tomorrow morning.",
+    steps:["Runs the same research as the daily task.","Writes and publishes a post only if something major is confirmed."],
+    use:"Type /amazon-news.", get:"A news post on the Nexa site, or a note that nothing major was found.", know:"The same rule applies: no confirmed primary source, no post."},
+  "backlinks":{why:"Links between your own posts help Google understand the site and keep readers moving toward the Free Live Audit page. New posts appear daily, so the links need a weekly tidy-up.",
+    steps:["Reads every article and news post.","Counts the links in each. The target is 3 to 6 internal and 1 to 3 external.","Finds orphans (posts that nothing links to), broken links and weak link text such as click here.","Sends one set of link edits to Lovable. Only links change, never facts or wording.","Reads the posts again to confirm the limits are respected."],
+    use:AUTO + " Mondays at 08:17.", get:"A report with link counts before and after for each post, plus 2 or 3 article ideas.",
+    know:"Backlinks here means links inside your own posts. This task does not publish, but the next daily article run publishes the whole project, which takes these edits live too. At most 15 posts are edited per run."},
+  "sk-backlinks":{why:"For when you added several posts and want the links fixed now, not next Monday.",
+    steps:["Audits the links in every article and news post.","Adds or fixes internal and external links in Lovable."],
+    use:"Type /amazon-backlinks.", get:"The same before and after report as the Monday run.", know:"Only links change. The text of your posts stays as it is."},
+  "triage-va":{why:"The invoicing mailbox mixes payment confirmations, questions, disputes and bounced invoices. This task sorts them, so the team knows what needs action without opening every email.",
+    steps:["Reads the unread emails in invoicingday@gmail.com. It does not mark them as read.","Sorts each one into: needs reply, hours tracker, other issues, bounced, awaiting payment, paid.","Tags Dejan on hours tracker requests.","For a bounced invoice, shows the failed address and the reason.","For a payment, writes a short thank-you reply you can copy.","Posts everything as one thread in Slack #updates."],
+    use:AUTO + " Every day at 08:00 and 14:00 Skopje time.", get:"A Slack thread with a one-line count on top and one reply per section.",
+    know:"Read only. It never sends or drafts emails, because drafts were once seen being delivered to clients."},
+  "plan-pay-confirm":{why:"A client saying they paid is not the same as money arriving. This step will check that the payment really landed, so an invoice is only closed when it is true.",
+    steps:["Planned: read the payment notifications in the invoicing inbox (Melio, Mercury, Wise, Payoneer, Stripe).","Match each one to the client and the invoice by name, amount and date.","Flag anything that does not match: a wrong amount, an unknown sender, or a client who says paid with no payment found.","Hand the confirmed payments to the next step."],
+    use:"Nothing yet. Tell Claude when you want it built.", get:"Nothing yet.",
+    know:"This step is not built yet. It is on the chart so the full process is visible. Nothing runs for it today. Open question for the build: Claude can read payment emails, but it cannot see inside the bank or Payoneer accounts themselves."},
+  "plan-pay-track":{why:"Once a payment is confirmed, the system has to show it, so the team stops chasing a client who already paid and your numbers stay right.",
+    steps:["Planned: take each confirmed payment from the step before.","Mark that invoice as paid in Nexa Flow, with the payment date and method.","Leave a note on anything that could not be matched, for a person to check."],
+    use:"Nothing yet. Tell Claude when you want it built.", get:"Nothing yet.",
+    know:"This step is not built yet. It is on the chart so the full process is visible. Nothing runs for it today. Open question for the build: which app holds the invoice status. You said Nexa Flow. Your invoices are created in the KTG Internal Dashboard, so the two need to be connected or one chosen."},
+  "plan-pay-thanks":{why:"A quick thank-you after payment is good service, and it must also switch off every reminder for that invoice. A reminder sent to a client who already paid is embarrassing.",
+    steps:["Planned: for each invoice marked as paid, send the client a short thank-you email.","Remove that invoice from the follow-up list, so no reminder is sent.","Log that the confirmation was sent."],
+    use:"Nothing yet. Tell Claude when you want it built.", get:"Nothing yet.",
+    know:"This step is not built yet. It is on the chart so the full process is visible. Nothing runs for it today. Open question for the build: today the inbox triage is read only on purpose, because email drafts were once delivered to clients by mistake. Sending real emails needs that risk solved first, or your approval on each email."},
+  "plan-pay-followup":{why:"Unpaid invoices are the money you are owed. A steady, polite reminder system gets them paid without you or the team remembering every due date.",
+    steps:["Planned: list the invoices that are past their due date and not marked as paid.","Send a first polite reminder, then a second and a third on set days.","Stop the moment a payment is confirmed or the client answers.","Raise the invoice to you in Slack when the reminders run out."],
+    use:"Nothing yet. Tell Claude when you want it built.", get:"Nothing yet.",
+    know:"This step is not built yet. It is on the chart so the full process is visible. Nothing runs for it today. Decisions needed for the build: how many reminders, on which days, the wording, and whether you approve each email or they send automatically."},
+  "triage-old":{why:"This was the first version of the inbox triage, built in July. The newer task replaced it, but this one was never switched off.",
+    steps:["Reads the same unread emails in invoicingday@gmail.com.","Sorts them into the same sections.","Posts a second thread in Slack #updates."],
+    use:"Nothing. It is paused.", get:"Nothing while it is paused. Before, it posted a second morning thread with nearly the same content.", know:"Paused on 30 Nov. The newer triage task covers the same job."},
+  "email-loop":{why:"The first email routine from June, from before the triage tasks existed.",
+    steps:["Checked the inbox every 6 hours and processed new emails."],
+    use:"Nothing. It is switched off.", get:"Nothing while it is paused.", know:"It has not run since 9 July."},
+  "badge":{why:"The Nexa home page shows a badge with the current intake period. If it shows an old month, the site looks unmaintained. This reminder makes sure that never happens.",
+    steps:["On 20 December it reminds you to change the badge text.","It hands you a ready Lovable prompt to paste."],
+    use:AUTO + " One time only.", get:"A reminder and a copy-paste prompt.", know:"It does not change the site itself. The next change after this one is due around 20 March 2027, for Q2."},
+  "sk-media":{why:"Good advertising content starts from proof, not from guessing. This is the first agent in Media Creation: an analyst of replies and marketing. He asks the sales manager what really made prospects answer, studies what other Amazon agencies publish, and turns both into content that is better than theirs, not a copy of it.",
+    steps:["Reads the Reply Log and the Messages tab in the Lead Database: which messages got positive replies, the reason behind each one, and the objections in the negative ones.","Makes a light check of what other Amazon agencies publish. The deep ad research is Path B.","Picks three content angles built on what worked in your replies.","For each angle writes ready prompts: one image, one infographic, one carousel plan and one short video script.","Checks every piece against the sales manager's rules: a clear offer, proof that is shown, one call to action, only true claims.","Gives you the brief. You pick what to make."],
+    use:"Press Run. A box opens with /media-strategist filled in ready. Press Run it, or add a focus first, for example: /media-strategist LinkedIn, this week.", get:"A content brief with three angles and copy-ready prompts, plus the sources he studied.",
+    know:"It runs only when you start it: this button or the shortcut /media-strategist. Nothing is scheduled. With no replies yet, he does not stop: he goes straight to the market study, studies more agencies, and marks his angles as untested until replies confirm them. He spends no Higgsfield credits, never copies a competitor, and never names a competitor or a prospect in content."},
+  "sk-adresearch":{why:"Your competitors already spend money testing ads. Their ad libraries are public, so you can see what they run, in which format, and for how long. An ad that has run for months is usually one that pays off. This agent studies all of that so your ads start from what the market has already proven, and then go one step better.",
+    steps:["Starts from your Trustpilot research: the top 10 account management agencies (Quartile, My Amazon Guy, AMZ One Step, FountainheadME, Sophie Society, Ecomclips, eStore Factory, Incrementum Digital, SellerApp, Clear Ads) and the top 10 consultants (Riverbend Consulting, The Funnel Guru, AMZ Sellers Attorney, Thompson and Holt, ecommerceChris, GNO Partners, Appeal Wizards, Getamazonappeal, Mr Jeff AMZ, ecom.consulting).","Opens the public ad libraries: Meta Ad Library, Google Ads Transparency Center, LinkedIn Ad Library, TikTok Creative Center, plus their YouTube channels.","If those run no ads, continues with the companies most like them, until he has enough real ads to learn from.","Records every ad he can see: format, the first line or first three seconds, the promise, the proof, the call to action, the date it started running, and a link to preview it.","Picks the best hooks, explains in a line or two why each one works, and links each to its ad.","Writes a playbook: for each competitor, what is worth adopting (format, offer type, structure, funnel) and what to avoid.","Sorts the rest: what everyone repeats, what nobody says, and which ads have run longest.","Writes three ad concepts that are different and better, each with a short video script, an image prompt and an infographic prompt.","Hands you the report with a link to every ad he studied. You pick what to make."],
+    use:"Press Run. A box opens with /ad-research filled in ready. Press Run it, or add a focus first, for example: /ad-research Meta only, video ads.", get:"An ad research report with a table of competitor ads, the gaps, and three ready ad concepts with scripts and prompts.",
+    know:"Works after you save the skill card in chat. Ad libraries are hard for Claude to open directly: last time the Meta Ad Library was blocked. If a library cannot be opened, he says so, lists the links for you, and continues with what he can reach. He adopts the method that works (format, offer, structure), in your own words and visuals. He does not reuse a competitor's text or images. He spends no Higgsfield credits."},
+  "md-image":{why:"Posts, articles and decks need images that look like Nexa, not stock photos. This makes one image in your brand style on request.",
+    steps:["You describe the image: what it should show and where it will be used.","Claude writes the prompt in the Nexa style: dark navy background, gold accents, clean text.","It tells you the Higgsfield credit cost first.","It generates the image and shows it to you.","You ask for changes or a new version."],
+    use:"Press Run. A box opens with the request ready. Add your brief and press Run it. It starts within 15 minutes and the result comes to your Slack DM.", get:"One image you can download.",
+    know:"There is no dedicated media skill yet. This runs through the Higgsfield connector in a chat. Every image spends Higgsfield credits. Text inside generated images can come out misspelled, so check it."},
+  "md-carousel":{why:"A carousel explains one idea in several slides, which is what works on Instagram and LinkedIn. This makes a full branded set on any topic you choose, outside the automatic social posts.",
+    steps:["You give the topic.","Claude plans 5 to 7 slides: a hook, one idea per slide, a closing slide.","It shows you the plan and the credit cost.","After your yes, it generates all slides in one batch.","You check spelling and numbers on each slide."],
+    use:"Press Run. A box opens with the request ready. Add your topic and press Run it. It starts within 15 minutes and the result comes to your Slack DM.", get:"5 to 7 slide images in the Nexa look.",
+    know:"This only creates the slides. It does not post them. The Tuesday to Thursday social task makes and schedules its own carousels from your website posts."},
+  "md-video":{why:"Short video gets more reach than images. This is the starting point for a clip in the Nexa look.",
+    steps:["You describe the video: topic, length, where it will be posted.","Claude plans the scenes and shows the credit cost.","After your yes, it generates the clip with Higgsfield.","You review it and ask for changes."],
+    use:"Press Run. A box opens with the request ready. Add your brief and press Run it. It starts within 15 minutes and the result comes to your Slack DM.", get:"A short video file.",
+    know:"Video costs far more Higgsfield credits than images, so always check the cost first. No video has been made in this setup yet, so the first one is a test."},
+  "md-auto":{why:"Some media is made without you asking. This row is a reminder of where it comes from, so you know what already uses Higgsfield every day.",
+    steps:["Blog article, daily: one cover image and at most one infographic.","Amazon news post, daily: one cover image when there is a post.","Carousel for Instagram and Facebook: 5 to 7 slides on Tuesday, Wednesday and Thursday."],
+    use:"Nothing to do. These are created inside the SEO and Marketing tasks.", get:"Covers on the Nexa website and carousels in Buffer.",
+    know:"These spend Higgsfield credits automatically. The social task is capped at 20 credits per run."},
+  "sk-lovable":{why:"Lovable builds exactly what you describe, so a vague request gives a vague result. This skill turns your idea or bug into the precise prompt a senior developer would write.",
+    steps:["You describe a feature or a bug in your own words.","It writes one prompt with context, goal, requirements and acceptance criteria."],
+    use:"Press Run. A box opens with /lovable filled in ready. Describe the feature or bug and press Run it. It starts within 15 minutes and the result comes to your Slack DM.", get:"One code block to copy and paste into Lovable.", know:"It writes the prompt only. It does not change the app."},
+  "sk-sop":{why:"Every Nexa Path process in the Nexa app needs a guide, so the team and clients know why it exists and how to use it. This skill produces that document in your template.",
+    steps:["You name one process, for example Budget Burners.","It writes the Guide: what the process is for and the reasoning behind it.","It writes the SOP: how to use the app step by step, with annotated screenshots.","It delivers one Word file."],
+    use:"Type /sop followed by the topic.", get:"One Word document for that process.", know:"One process per file. Processes are never merged into one document."},
+  "sk-football":{why:"To compare goals form with the Sport Life lines before you bet, without collecting the stats by hand.",
+    steps:["You name one or more leagues.","It pulls the upcoming fixtures and betting codes from Sport Life.","It gathers each team's last 10 league games at the upcoming venue and the last 10 at the other venue.","It weights them 70% venue and 30% other, and gives an expected total goals figure with 3+ and 2-4 hit rates."],
+    use:"Type /footballbet followed by the league, for example: /footballbet premier league.", get:"A table per team and per fixture, with a ranked read of value.",
+    know:"This is research on past form, not a prediction. Results can go either way."},
+  "sk-nba":{why:"To check NBA scoring form against the bookmaker lines without doing the maths yourself.",
+    steps:["Type /nba alone: you get tomorrow's games with a projected total against the bookmaker line.","Type /nba with a screenshot of team points lines: you get each team's last 5 and last 10 games, weighted and compared with its line."],
+    use:"Type /nba, with or without a screenshot of the lines.", get:"A colour-coded table with over and under signals.",
+    know:"This is research on past form, not a prediction. Results can go either way."}
+};
+const DEMO = " Test brand: Summit Trail Foods. Finding: top ASIN price is down 12% since August while BSR got worse. This is a test run, do not send or post anything outside this chat.";
+const RUN = {
+  "sk-hormozi":{kind:"process"},
+  "sk-w-challenger":{kind:"writer"}, "sk-w-voss":{kind:"writer"}, "sk-w-jolt":{kind:"writer"}, "sk-w-cialdini":{kind:"writer"}, "sk-w-gap":{kind:"writer"}, "sk-w-ross":{kind:"writer"},
+  "sk-proposal":{kind:"text", skill:"proposalktg", title:"KTG partner outreach", ask:"Who is the message for, and what should it do?", ph:"A company or person name, your own draft to improve, or the partner's reply you want answered", test:"First message to a US Amazon recruiting agency that places PPC managers. We want to become their supplier of KTG PPC managers and brand managers."},
+  "sk-lovable":{kind:"text", skill:"lovable", title:"Lovable prompt writer", ask:"What feature or bug should the prompt cover?", ph:"Describe it in your own words, and name the app and page", test:"In the Nexa Flow app, on the Scraped Brands page, add a Country filter next to the existing search box. It should filter the table by the brand's country."}
+};
+/* what each Run button puts into a new Claude chat */
+const TASKRUN = (name, id) => `Run my scheduled task now: ${name} (${id})`;
+const RUNQ = {
+  "leads":TASKRUN("Nexa leads: new audit submission to Slack #nexa-leads", "trig_015Vvp2sFSkFWNcHPxu32g2J"),
+  "sk-hormozi":"/hormozi-review Brief: ",
+  "sk-w-challenger":"/hormozi-review Write one first-touch email template with the Challenger method only. Do not run the other writers and do not send anything to Slack. Brief: ",
+  "sk-w-voss":"/hormozi-review Write one first-touch email template with the Voss method only. Do not run the other writers and do not send anything to Slack. Brief: ",
+  "sk-w-jolt":"/hormozi-review Write one first-touch email template with the JOLT method only. Do not run the other writers and do not send anything to Slack. Brief: ",
+  "sk-w-cialdini":"/hormozi-review Write one first-touch email template with the Cialdini method only. Do not run the other writers and do not send anything to Slack. Brief: ",
+  "sk-w-gap":"/hormozi-review Write one first-touch email template with the Gap Selling method only. Do not run the other writers and do not send anything to Slack. Brief: ",
+  "sk-w-ross":"/hormozi-review Write one first-touch email template with the Aaron Ross right-person method only. Do not run the other writers and do not send anything to Slack. Brief: ",
+  "replies-daily":TASKRUN("Nexa replies daily: review Instantly replies and message performance", "trig_01RNixNs24y7oeqsLk6vH5qv"), "sk-replies":"/reply-review", "sk-status":"/hormozi-review campaign status", "sk-build":"/hormozi-review build campaigns. Plan: ", "sk-instantly":"/instantly-outreach", "sk-improve":"/instantly-improve", "sk-proposal":"/proposalktg ",
+  "social":"/nexa-socialmedia", "sk-social":"/nexa-socialmedia",
+  "article":"/amazon-article", "news":"/amazon-news", "backlinks":"/amazon-backlinks",
+  "sk-article":"/amazon-article", "sk-news":"/amazon-news", "sk-backlinks":"/amazon-backlinks",
+  "triage-va":TASKRUN("Daily Inbox Triage (VA Invoicing)", "trig_01BavcZds6Bp6K8eTEZ7FHLb"),
+  "triage-old":TASKRUN("Daily inbox triage to Slack #updates, the older paused copy", "trig_018bXJ3KZ3LNwcDUhK517TLU"),
+  "email-loop":TASKRUN("Email loop", "trig_013BpHkurac8hQfd6GyWDYS7"),
+  "badge":TASKRUN("Nexa hero badge: switch to Q1 2027 intake", "trig_018yVv744wBQSh3H9Y8oZL53"),
+  "sk-media":"/media-strategist ", "sk-adresearch":"/ad-research ", "md-image":"Create one image with Higgsfield (model gpt_image_2_6, quality high). Nexa style: deep navy-black background #0E1116, gold accent #E3B85A, white Inter text, flat premium editorial look, no photos of people, no company logos. Tell me the credit cost before you generate. Brief: ", "md-carousel":"Create a carousel of 5 to 7 slides with Higgsfield (model gpt_image_2_6, aspect ratio 4:5). Nexa style: deep navy-black background #0E1116, gold accent #E3B85A, white Inter text, flat premium editorial look, no photos of people, no company logos. Show me the slide plan and the credit cost before you generate. Topic: ", "md-video":"Create a short video with Higgsfield. Load the video-making skill first. Nexa style: deep navy-black background #0E1116, gold accent #E3B85A, white Inter text, flat premium editorial look, no photos of people, no company logos. Show me the plan and the credit cost before you generate. Brief: ", "sk-lovable":"/lovable ", "sk-sop":"/sop ", "sk-football":"/footballbet ", "sk-nba":"/nba"
+};
+const REAL = {"md-image":1, "md-carousel":1, "md-video":1, "replies-daily":1, "sk-replies":1, "sk-build":1, "article":1, "sk-article":1, "news":1, "sk-news":1, "social":1, "sk-social":1, "backlinks":1, "sk-backlinks":1, "sk-instantly":1, "triage-va":1, "triage-old":1, "leads":1};
+/* The phone app only accepts links to a new session composer (claude://code/new). The desktop app accepts claude://claude.ai/new. */
+const MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || ""));
+const appUrl = id => (MOBILE ? "claude://code/new?q=" : "claude://claude.ai/new?q=") + encodeURIComponent(RUNQ[id]);
+const webUrl = id => (MOBILE ? "https://claude.ai/code/new?q=" : "https://claude.ai/new?q=") + encodeURIComponent(RUNQ[id]);
+const DECISIONS = [
+  {rows:["article","news"], t:"Two tasks publish the live Nexa site daily", d:"Article and News push the whole Lovable project live, unfinished edits included.", a:"Keep unfinished edits out of that project overnight."},
+  {rows:["email-loop"], t:"Delete \"Email loop\" yourself", d:"It is paused and does nothing, but Claude is not allowed to delete it because it was created outside a chat.", a:"Open Scheduled tasks in Claude, open Email loop, choose Delete."}
+];
+
+let W = 1500;
+const GAP = 60, deptW = d => (d.flow && d.flow.filter(x => x.head && x.side).length > 1) ? 860 : 410, KEY = "ops-map-hidden-v1";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const C = id => CONNECTORS.find(c => c.id === id);
+const ALLROWS = DEPTS.flatMap(d => d.rows.map(r => (r.dept = d, r)));
+const R = id => ALLROWS.find(r => r.id === id);
+const world = document.getElementById("world"), vp = document.getElementById("vp"), sheet = document.getElementById("sheet");
+
+/* what is removed from the chart: saved with the dashboard itself, with a copy in this browser as a fallback */
+const valid = k => { const [t, id] = String(k).split(":"); return t === "c" ? CONNECTORS.some(c => c.id === id) : t === "d" ? DEPTS.some(d => d.id === id) : t === "r" ? ALLROWS.some(r => r.id === id) : false; };
+let hidden = new Set(), ref = null, synced = false, migrated = false, writeQ = Promise.resolve();
+try { hidden = new Set(JSON.parse(localStorage.getItem(KEY) || "[]").filter(valid)); } catch (_) {}
+const mirror = () => { try { localStorage.setItem(KEY, JSON.stringify([...hidden])); } catch (_) {} };
+const save = () => {
+  mirror();
+  if (!ref) return;
+  const keys = [...hidden];
+  writeQ = writeQ.then(() => ref.set({keys})).then(() => { synced = true; }, () => { synced = false; });
+};
+(async () => {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const db = await window.claude.use("db"); if (!db) return;
+    ref = db.doc("chart/hidden");
+    ref.onSnapshot(snap => {
+      if (snap.metadata.hasPendingWrites) return;
+      if (!snap.exists){
+        if (!snap.metadata.fromCache){ synced = true; if (hidden.size && !migrated){ migrated = true; save(); } }
+        return;
+      }
+      if (!snap.metadata.fromCache) synced = true;
+      const d = snap.data() || {}, keys = (Array.isArray(d.keys) ? d.keys : []).filter(valid);
+      if (keys.length === hidden.size && keys.every(k => hidden.has(k))) return;
+      hidden = new Set(keys); mirror();
+      if (activeConn && hidden.has("c:" + activeConn)) activeConn = null;
+      render(); go(Math.min(stop, STOPS.length - 1), false);
+    }, () => { synced = false; });
+  } catch (_) {}
+})();
+const rowOn = r => !hidden.has("d:" + r.dept.id) && !hidden.has("r:" + r.id);
+const visDepts = () => DEPTS.filter(d => !hidden.has("d:" + d.id) && d.rows.some(rowOn));
+const visConns = () => CONNECTORS.filter(c => !hidden.has("c:" + c.id));
+
+let H = 1480, STOPS = [], stop = 0, activeConn = null;
+
+/* positions and wires. Runs again whenever a card changes size (fonts loading, the page becoming visible). */
+let ro = null, lastH = 0;
+function layout(){
+  const depts = visDepts(), conns = visConns();
+  const cards = depts.map(d => document.getElementById("dept-" + d.id));
+  if (cards.some(el => !el || !el.offsetHeight)) return false;
+  const cx = i => W / 2 + (i - (conns.length - 1) / 2) * 133.33, mid = W / 2;
+  /* one row: every department in its own column, in order, left to right */
+  const total = depts.reduce((t, d) => t + deptW(d), 0) + GAP * Math.max(0, depts.length - 1);
+  let x = (W - total) / 2, bottom = 496; const tops = [];
+  depts.forEach((d, i) => {
+    const el = cards[i], wd = deptW(d);
+    el.style.left = x + "px"; el.style.top = "462px";
+    tops.push(x + wd / 2); bottom = Math.max(bottom, 462 + el.offsetHeight); x += wd + GAP;
+  });
+  const yB = bottom + 70;
+  const term = document.getElementById("term"), dec = document.getElementById("decide");
+  const tx = mid - 680, dx = tx + 470;
+  term.style.left = tx + "px"; term.style.top = yB + "px";
+  if (dec){ dec.style.left = dx + "px"; dec.style.top = yB + "px"; }
+  H = yB + Math.max(term.offsetHeight, dec ? dec.offsetHeight : 0) + 50;
+  world.style.height = H + "px"; world.style.width = W + "px";
+  const h1 = world.querySelector(".h1"), hub = world.querySelector(".hub");
+  if (h1) h1.style.width = W + "px"; if (hub) hub.style.left = (mid - 180) + "px";
+
+  /* wires */
+  let w = "";
+  if (conns.length){
+    conns.forEach((c, i) => { w += `<path class="a" d="M${cx(i)} 236 V262"/>`; });
+    w += `<path class="a" d="M${cx(0)} 262 H${cx(conns.length - 1)}"/><path class="a" d="M${mid} 262 V292"/><circle class="a" cx="${mid}" cy="262" r="6"/>`;
+  }
+  const left = tops.length ? Math.min(tops[0], mid) : mid, right = W - 30;
+  w += `<path class="b" d="M${mid} 376 V430"/><path class="b" d="M${left} 430 H${right} V${yB - 30} H${tx + 205}"/>`;
+  tops.forEach(px => { w += `<path class="b" d="M${px} 430 V462"/><circle class="b" cx="${px}" cy="430" r="6"/>`; });
+  [tx + 205, dec ? dx + 445 : null].forEach(px => { if (px) w += `<path class="b" d="M${px} ${yB - 30} V${yB}"/><circle class="b" cx="${px}" cy="${yB - 30}" r="6"/>`; });
+  const svg = document.getElementById("wires"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.height = H + "px"; svg.style.width = W + "px"; svg.innerHTML = w;
+
+  return true;
+}
+function watch(){
+  if (!window.ResizeObserver) return;
+  if (ro) ro.disconnect();
+  ro = new ResizeObserver(() => requestAnimationFrame(() => { if (layout() && H !== lastH){ lastH = H; go(stop, false); } }));
+  document.querySelectorAll("#world .module, #term").forEach(el => ro.observe(el));
+  ro.observe(vp);
+}
+
+function render(){
+  const depts = visDepts(), conns = visConns(), rows = ALLROWS.filter(rowOn);
+  const nSched = rows.filter(r => r.t === "sched").length, nSkill = rows.filter(r => r.t === "skill").length;
+  const decs = DECISIONS.filter(d => d.rows.some(id => rowOn(R(id))));
+  W = Math.max(1500, depts.reduce((t, d) => t + deptW(d), 0) + GAP * Math.max(0, depts.length - 1) + 140);
+  const cx = i => W / 2 + (i - (conns.length - 1) / 2) * 133.33;
+
+  let html = `<svg id="wires" aria-hidden="true"></svg><div class="node h1">Bojan's AI Operations<small>${depts.length} departments · ${nSched} scheduled tasks · ${nSkill} skills · ${conns.length} connectors</small></div>`;
+  conns.forEach((c, i) => {
+    const n = rows.filter(r => r.t === "sched" && r.uses.includes(c.id)).length;
+    html += `<button class="node conn${activeConn === c.id ? " on" : ""}" style="left:${cx(i) - 59}px" data-c="${c.id}"><span class="chip" style="background:${c.color}">${c.mono}<span class="rm" data-rm="c:${c.id}">✕</span></span><span class="n">${esc(c.name)}</span><span class="u">${n ? n + " scheduled" : "on demand"}</span></button>`;
+  });
+  html += `<div class="node hub"><strong>Claude</strong><span>runs the schedule, calls the connectors</span></div>`;
+  depts.forEach((d, di) => {
+    const rs = d.rows.filter(rowOn), sc = rs.filter(r => r.t === "sched"), sk = rs.filter(r => r.t === "skill");
+    const count = [sc.length ? sc.length + " scheduled" : "", sk.length ? sk.length + " skill" + (sk.length > 1 ? "s" : "") : ""].filter(Boolean).join(" · ");
+    const rowHtml = r => {
+      const chips = r.uses.length ? r.uses.slice(0, 2).map(u => `<span class="mc" style="background:${C(u).color}">${C(u).mono}</span>`).join("") : `<span class="mc none">/</span>`;
+      const hit = activeConn && r.uses.includes(activeConn);
+      return `<button class="row${r.s === "plan" ? " isplan" : ""}${hit ? " hit" : activeConn ? " dim" : ""}" data-r="${r.id}">${chips}<span class="txt"><span class="nm">${esc(r.name)}</span><span class="wh">${qBadge(r.id)}${esc(r.when)}</span></span>${RUNQ[r.id] ? `<span class="run" data-run="${r.id}">Run</span>` : ""}<i class="dot d-${r.s}"></i><span class="rm" data-rm="r:${r.id}">✕</span></button>`;
+    };
+    html += `<div class="node module${deptW(d) > 410 ? " wide" : ""}" id="dept-${d.id}"><div class="mhead"><span class="num">${di + 1}</span><h3>${esc(d.name)}</h3><span class="count">${count}</span>${d.rows.some(r => rowOn(r) && RUNQ[r.id]) ? `<span class="run" data-rund="${d.id}">Run</span>` : ""}<span class="rmd" data-rm="d:${d.id}">Remove</span></div><p class="mdesc">${esc(d.desc)}</p><div class="rows">` +
+      (d.flow
+        ? `<div class="flow">` + (() => {
+            const stepHtml = (st, last, n) => `<div class="fstep w-${st.who}${last ? " last" : ""}"><div class="fnum${String(n).length > 1 ? " sm" : ""}">${esc(n)}</div><div class="fbody"><div class="fhead"><span class="fby">${esc(st.by)}</span><span class="ftitle">${esc(st.title)}</span></div><div class="fnote">${esc(st.note)}${st.link ? `<a class="hlink" href="${esc(st.link[0])}" target="_blank" rel="noopener">${esc(st.link[1])} ↗</a>` : ""}</div>${(st.rows || []).map(R).filter(r => r && rowOn(r)).map(rowHtml).join("")}</div></div>`;
+            const secs = []; let cur = {head:null, steps:[]}, count = 0;
+            d.flow.forEach(st => { if (st.head){ if (cur.head || cur.steps.length) secs.push(cur); cur = {head:st, steps:[]}; } else cur.steps.push(st); });
+            secs.push(cur);
+            const secHtml = sec => (sec.head ? `<div class="fpath"><b>${esc(sec.head.head)}</b>${sec.head.note ? `<span>${esc(sec.head.note)}</span>` : ""}</div>` : "") + sec.steps.map((st, i) => stepHtml(st, i === sec.steps.length - 1, st.n || String(++count))).join("");
+            let out = "", i = 0;
+            while (i < secs.length){
+              if (secs[i].head && secs[i].head.side){ let j = i; const cols = []; while (j < secs.length && secs[j].head && secs[j].head.side){ cols.push(`<div class="fcol">${secHtml(secs[j])}</div>`); j++; } out += `<div class="fcols" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.join("")}</div>`; i = j; }
+              else { out += `<div class="fsec">${secHtml(secs[i])}</div>`; i++; }
+            }
+            return out;
+          })() + `</div>` +
+          (d.after && d.after.rows.map(R).some(rowOn) ? `<div class="grp" style="margin-top:6px">${esc(d.after.title)}</div>` + d.after.rows.map(R).filter(rowOn).map(rowHtml).join("") : "")
+        : rs.some(r => r.sub)
+        ? [...new Set(rs.map(r => r.sub || "Other"))].map(g => `<div class="grp">${esc(g)}</div>` + rs.filter(r => (r.sub || "Other") === g).map(rowHtml).join("")).join("")
+        : (sc.length ? `<div class="grp">Runs on a schedule</div>` + sc.map(rowHtml).join("") : "") +
+          (sk.length ? `<div class="grp">Skills you run by hand</div>` + sk.map(rowHtml).join("") : "")) + `</div></div>`;
+  });
+  const sched = rows.filter(r => r.t === "sched");
+  html += `<div class="node term" id="term"><span class="c">$ ops status --today   # 30 Nov</span>\n` + (sched.length ? sched.map(r => `${r.term.padEnd(19)}<span class="${r.st[0]}">${esc(r.st[1])}</span>`).join("\n") : `<span class="c">no scheduled tasks on the chart</span>`) + `</div>`;
+  if (decs.length) html += `<div class="node module decide" id="decide"><div class="mhead"><span class="num">!</span><h3>Needs your decision</h3><span class="count" style="display:block">${decs.length} item${decs.length > 1 ? "s" : ""}, ranked</span></div><p class="mdesc">Found while reading your scheduled tasks.</p><div class="grid">` +
+    decs.map((d, i) => `<div class="dec"><b>${i + 1}. ${esc(d.t)}</b>${esc(d.d)}<em>${esc(d.a)}</em></div>`).join("") + `</div></div>`;
+  world.innerHTML = html;
+
+  layout(); watch();
+  const dec = document.getElementById("decide");
+
+  STOPS = [{name:"Overview", hint:"Drag to move, pinch to zoom, tap a card"}, {name:"Connectors", hint:"Tap one to light up what uses it", box:[W / 2 - 710, 110, 1420, 280]},
+    ...depts.map((d, i) => ({name:`${i + 1}. ${d.name}`, hint:"Tap a row for the full explanation", el:"dept-" + d.id})),
+    ...(dec ? [{name:"Needs your decision", hint:"Ranked", el:"decide"}] : [])];
+  const rb = document.getElementById("removedBtn"); rb.hidden = !hidden.size; rb.textContent = `Removed (${hidden.size})`;
+}
+
+/* pan and zoom */
+let T = {x:0, y:0, k:1};
+const clampK = k => Math.min(2.5, Math.max(0.1, k));
+function paint(anim){ world.classList.toggle("anim", !!anim); world.style.transform = `translate(${T.x}px,${T.y}px) scale(${T.k})`; }
+function frame(x, y, wd, ht, anim, maxK){
+  const vw = vp.clientWidth, vh = vp.clientHeight, pad = 14;
+  const k = clampK(Math.min((vw - pad * 2) / wd, (vh - pad * 2) / ht, maxK || 2.5));
+  T = {k, x:(vw - wd * k) / 2 - x * k, y:Math.max(pad, (vh - ht * k) / 2) - y * k}; paint(anim);
+}
+function zoomAt(px, py, f, anim){ const k = clampK(T.k * f), r = k / T.k; T = {k, x:px - (px - T.x) * r, y:py - (py - T.y) * r}; paint(anim); }
+const pts = new Map(); let moved = 0, pinch = 0;
+vp.addEventListener("pointerdown", e => {
+  if (e.target.closest(".zoom, a.hlink")) return;
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); if (pts.size === 1) moved = 0;
+  try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+  if (pts.size === 2){ const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+});
+vp.addEventListener("pointermove", e => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (pts.size === 1){ moved += Math.abs(dx) + Math.abs(dy); if (moved > 6){ vp.classList.add("drag"); T.x += dx; T.y += dy; paint(false); } }
+  p.x = e.clientX; p.y = e.clientY;
+  if (pts.size === 2){
+    moved = 99; const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = vp.getBoundingClientRect();
+    if (pinch) zoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, d / pinch, false);
+    pinch = d;
+  }
+});
+function up(e){
+  if (!pts.has(e.pointerId)) return;
+  const single = pts.size === 1; pts.delete(e.pointerId); vp.classList.remove("drag");
+  if (pts.size < 2) pinch = 0;
+  if (single && moved <= 6 && e.type === "pointerup") tap(document.elementFromPoint(e.clientX, e.clientY));
+}
+vp.addEventListener("pointerup", up); vp.addEventListener("pointercancel", up);
+vp.addEventListener("wheel", e => { e.preventDefault(); const r = vp.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015), false); }, {passive:false});
+const mid = () => [vp.clientWidth / 2, vp.clientHeight / 2];
+document.getElementById("zin").onclick = () => zoomAt(...mid(), 1.35, true);
+document.getElementById("zout").onclick = () => zoomAt(...mid(), 1 / 1.35, true);
+document.getElementById("zfit").onclick = () => go(0);
+
+function go(i, anim = true){
+  stop = Math.min(Math.max(0, (i + STOPS.length) % STOPS.length), STOPS.length - 1); const s = STOPS[stop];
+  document.querySelectorAll(".module").forEach(m => m.classList.toggle("focus", m.id === s.el));
+  const n = s.el && document.getElementById(s.el);
+  if (n) frame(n.offsetLeft - 40, n.offsetTop - 44, n.offsetWidth + 56, n.offsetHeight + 60, anim, 1.5);
+  else frame(...(s.box || [0, 0, W, H]), anim);
+  document.getElementById("stepName").textContent = s.name;
+  document.getElementById("stepHint").textContent = s.hint + (stop ? ` · ${stop} of ${STOPS.length - 1}` : "");
+}
+document.getElementById("next").onclick = () => go(stop + 1);
+document.getElementById("prev").onclick = () => go(stop - 1);
+
+/* remove and restore */
+function label(key){
+  const [k, id] = key.split(":");
+  if (k === "c") return [C(id).name, "Connector"];
+  if (k === "d") return [DEPTS.find(d => d.id === id).name, "Whole department"];
+  const r = R(id); return [r.name, r.dept.name + (r.t === "sched" ? " · scheduled task" : r.t === "plan" ? " · planned" : " · skill")];
+}
+function remove(key){
+  const el = STOPS[stop] && STOPS[stop].el;
+  hidden.add(key); save(); if (key === "c:" + activeConn) activeConn = null;
+  closeSheet(); render();
+  const i = STOPS.findIndex(s => s.el === el);
+  if (i > -1){ stop = i; document.getElementById(el).classList.add("focus"); document.getElementById("stepName").textContent = STOPS[i].name; } else go(0);
+}
+function restore(key){ if (key) hidden.delete(key); else hidden.clear(); save(); render(); go(0); hidden.size ? openRemoved() : closeSheet(); }
+function openRemoved(){
+  sheet.innerHTML = `<div class="shead"><h4>Removed from the chart</h4><button class="x" id="sx" aria-label="Close">✕</button></div><p class="small" style="margin-top:8px">${synced ? "These stay off the chart on every device and after every update, until you put them back." : "These stay off the chart in this browser until you put them back."} The real tasks, skills and connectors keep working.</p><ul class="rlist">` +
+    [...hidden].map(k => { const [n, s] = label(k); return `<li><span>${esc(n)}<small>${esc(s)}</small></span><button data-restore="${k}">Put back</button></li>`; }).join("") +
+    `</ul><button class="act solid" id="restoreAll">Put everything back</button>`;
+  showSheet();
+  sheet.querySelectorAll("[data-restore]").forEach(b => b.onclick = () => restore(b.dataset.restore));
+  document.getElementById("restoreAll").onclick = () => restore(null);
+}
+document.getElementById("removedBtn").onclick = openRemoved;
+/* Higgsfield credits, live: read from the Higgsfield connector when the page opens, every minute while it is visible, and on a tap. */
+const HF = {chip:document.getElementById("hfChip"), val:document.getElementById("hfVal"), sub:document.getElementById("hfSub"), busy:false, last:0, credits:null};
+function hfParse(p){
+  if (p == null) return null;
+  if (typeof p === "number") return {credits:p};
+  if (typeof p === "string") { const m = /credits?\s*[:=]\s*([\d][\d,]*\.?\d*)/i.exec(p) || /([\d][\d,]*\.?\d*)\s*credits?/i.exec(p); const pl = /plan\s*[:=]\s*([\w -]+)/i.exec(p); return m ? {credits:parseFloat(m[1].replace(/,/g, "")), plan:pl ? pl[1].trim() : ""} : null; }
+  if (typeof p === "object") { for (const k of ["credits", "available_credits", "balance", "credit_balance", "credits_left", "remaining"]) { const v = p[k]; if (typeof v === "number") return {credits:v, plan:String(p.plan || p.subscription || "")}; if (typeof v === "string" && isFinite(parseFloat(v))) return {credits:parseFloat(v), plan:String(p.plan || "")}; }
+    for (const k of Object.keys(p)) { const r = hfParse(p[k]); if (r) return r; } }
+  return null;
+}
+function hfShow(state, text, sub){ HF.chip.classList.toggle("off", state === "off"); HF.chip.classList.toggle("low", state === "low"); HF.val.textContent = text; HF.sub.textContent = sub; }
+async function hfLoad(byTap){
+  if (HF.busy) return; HF.busy = true;
+  try {
+    await MCPP;
+    if (!MCP) { hfShow("off", "not available", "here"); return; }
+    if (byTap) HF.sub.textContent = "checking";
+    const r = await MCP.callTool("Higgsfield", "balance", {}, {cache:false});
+    const b = hfParse(r && (r.payload !== undefined ? r.payload : r.content));
+    if (!b || !isFinite(b.credits)) { hfShow("off", "no number", "tap to retry"); return; }
+    HF.credits = b.credits; HF.last = Date.now();
+    const t = new Date(), hh = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+    hfShow(b.credits < 50 ? "low" : "ok", (b.credits >= 100 ? Math.round(b.credits) : Math.round(b.credits * 10) / 10).toLocaleString("en-US"), "credits · " + hh);
+    HF.chip.title = "Higgsfield credits left" + (b.plan ? " (plan: " + b.plan + ")" : "") + ". Checked " + hh + ". Tap to refresh.";
+  } catch (e) {
+    const c = e && e.code;
+    const keep = HF.credits != null && (c === "server_unavailable" || c === "upstream_error" || c === "rate_limited");
+    if (keep) HF.sub.textContent = "credits · not refreshed";
+    else hfShow("off", c === "server_not_connected" ? "not connected" : c === "needs_reauth" ? "reconnect" : c === "not_in_manifest" || c === "approval_required" || c === "consent_required" ? "tap to allow" : c === "blocked_by_policy" ? "blocked" : "tap to retry", c === "server_not_connected" || c === "needs_reauth" ? "in Settings" : "");
+  } finally { HF.busy = false; }
+}
+HF.chip.onclick = () => hfLoad(true);
+setTimeout(() => hfLoad(false), 0);
+setInterval(() => { if (document.visibilityState === "visible") hfLoad(false); }, 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - HF.last > 15000) hfLoad(false); });
+document.getElementById("runsBtn").onclick = () => { openRuns(); MCPP.then(qRefresh).then(() => { if (sheet.classList.contains("open") && document.getElementById("qref")) openRuns(); }); };
+const editBtn = document.getElementById("editBtn");
+editBtn.onclick = () => {
+  const on = !document.body.classList.contains("edit");
+  document.body.classList.toggle("edit", on); editBtn.setAttribute("aria-pressed", on); editBtn.textContent = on ? "Done" : "Edit chart";
+  requestAnimationFrame(() => go(stop, false));
+};
+
+
+/* ---------- in-dashboard runner: the Sales process runs here, on Claude, when Run is pressed ---------- */
+const METHODS = {
+  challenger:{name:"Challenger", by:"Dixon and Adamson", rule:"Insight first. Line 1 states the finding plainly. Then a reframe: most brands respond by X, in accounts like this the cause is usually Y (Y must be something an audit can show). Then the offer in one line. Then one short question. Do not lecture."},
+  voss:{name:"Voss", by:"Chris Voss", rule:"Open by naming what the reader likely feels (they get many agency emails). One line with the finding. Then a no-oriented question such as 'Would it be a bad idea to...' tied to the offer. End with an easy exit: if the timing is wrong, say so and I will not follow up."},
+  jolt:{name:"JOLT", by:"Dixon and McKenna", rule:"Remove the fear of making a mistake. Name the fear (sellers expect a pitch and a contract). Take the risk away using only allowed facts. One finding as proof if available. One clear recommendation and one simple question, never a menu of options."},
+  cialdini:{name:"Cialdini", by:"Robert Cialdini", rule:"Give first. Say a short review of the brand's Amazon catalog is already made, share the main finding, offer to send the full page with no strings. One line of authority or proof only if it is an allowed fact, otherwise leave it out. Close with a small yes: want me to send the review?"},
+  gap:{name:"Gap", by:"Keenan, Rackham", rule:"One diagnostic either-or question about the business (growing while holding margin, or is growth costing more in ads each quarter?). Then 'I ask because {{finding}}, which often points to the second.' Then the offer as the way to see where margin leaks. Close by asking which of the two it is."},
+  ross:{name:"Ross", by:"Aaron Ross", rule:"Right-person ask in 60 words or fewer. Ask if they are the right person for the brand's Amazon growth and ad performance. One line on the offer. Ask to be pointed to whoever handles Amazon. Uses no finding."}
+};
+const TEST = {brief:"First-touch email for established Amazon brands. Lead with one finding from our mini audit, then offer the Free Live Audit with 4 Amazon experts. Keep it short and easy to answer with one line.", finding:"top ASIN price is down 12% since August while BSR got worse", brand:"Summit Trail Foods", n:"2"};
+const runner = document.getElementById("runner");
+let runMode = null, runBusy = false, lastSel = [];
+const $ = id => document.getElementById(id);
+
+const SKILLTEXT = JSON.parse(document.getElementById("skilltext").textContent);
+function openTextRunner(mode){
+  const x = RUN[mode.id];
+  $("runnerTitle").textContent = "Run: " + x.title;
+  $("runnerBody").innerHTML = `<p class="rintro">Press Start and this skill runs here, inside the dashboard. The result appears below.</p>
+    <div class="rform"><label for="rb-brief">${esc(x.ask)}</label><textarea id="rb-brief" rows="5" placeholder="${esc(x.ph)}"></textarea>
+    <div class="rbtns"><button class="act solid ghost" id="rb-test">Fill in a test example</button><button class="act solid go" id="rb-start">Start</button></div></div>
+    <div id="rsteps"></div><div id="rout"></div>`;
+  $("rb-test").onclick = () => { $("rb-brief").value = x.test; };
+  $("rb-start").onclick = async () => {
+    if (runBusy) return;
+    const input = $("rb-brief").value.trim();
+    if (!input){ $("rout").innerHTML = `<div class="note">Write your request first, or press "Fill in a test example".</div>`; return; }
+    runBusy = true; const btn = $("rb-start"); btn.disabled = true; btn.textContent = "Running";
+    $("rout").innerHTML = `<h5>Result</h5><pre class="tpl" id="rtext">Starting</pre><button class="act solid ghost" id="rb-copyres" hidden>Copy the result</button>`;
+    try {
+      const sample = window.claude && window.claude.use ? await window.claude.use("sample") : null;
+      if (!sample){ $("rout").innerHTML = `<div class="note">This view cannot run Claude inside the dashboard. Open the dashboard in Claude while signed in, then press Start again.</div>`; }
+      else {
+        const res = await sample(`Follow these skill instructions exactly. You have no tools here: no web search, no file access, no connectors. Where the instructions tell you to research, look something up or inspect a project, work from what the user wrote and say in one line what you assumed. Never use the em dash character.\n\nSKILL INSTRUCTIONS\n${SKILLTEXT[x.skill]}\n\nTHE USER'S REQUEST\n${input}`, {cache:false, onText: e => { $("rtext").textContent = e.text; }});
+        $("rtext").textContent = res.text; const cb = $("rb-copyres"); cb.hidden = false; cb.onclick = () => copyText(cb, res.text);
+      }
+    } catch (e){ $("rout").innerHTML += `<div class="note">${esc(failMsg(e))}</div>`; }
+    runBusy = false; btn.disabled = false; btn.textContent = "Start again";
+  };
+  runner.hidden = false; runner.scrollTop = 0;
+}
+function openRunner(mode){
+  runMode = mode; closeSheet();
+  if (mode.type === "text") return openTextRunner(mode);
+  const proc = mode.type === "process", m = METHODS[mode.method];
+  $("runnerTitle").textContent = proc ? "Run: Sales process" : `Run: ${m.name} writer`;
+  $("runnerBody").innerHTML =
+    `<p class="rintro">${proc ? "Press Start and the process runs here, step by step: the manager briefs the six writers, they write, he judges, and the selected templates come back to you." : `Press Start and the ${esc(m.name)} writer (${esc(m.by)}) drafts one template here.`}</p>
+    <div class="rform">
+      <label for="rb-brief">Your brief: how should the template be built?</label>
+      <textarea id="rb-brief" rows="4" placeholder="What the email must say, the offer, the tone, anything it must or must not mention"></textarea>
+      <label for="rb-finding">Example finding (optional)</label>
+      <input id="rb-finding" placeholder="for example: top ASIN price down 12% while BSR got worse">
+      <label for="rb-brand">Example brand (optional)</label>
+      <input id="rb-brand" placeholder="for example: Summit Trail Foods">
+      ${proc ? `<label for="rb-n">How many templates do you need?</label>
+      <select id="rb-n"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
+      <label class="chk"><input type="checkbox" id="rb-slack"> Send the selected templates to my Slack DM when done</label>` : ""}
+      <div class="rbtns"><button class="act solid ghost" id="rb-test">Fill in a test example</button><button class="act solid go" id="rb-start">Start</button></div>
+    </div>
+    <div id="rsteps"></div><div id="rout"></div>`;
+  $("rb-test").onclick = () => { $("rb-brief").value = TEST.brief; $("rb-finding").value = TEST.finding; $("rb-brand").value = TEST.brand; if ($("rb-n")) $("rb-n").value = TEST.n; if ($("rb-slack")) $("rb-slack").checked = false; };
+  $("rb-start").onclick = startRun;
+  runner.hidden = false; runner.scrollTop = 0;
+}
+function closeRunner(){ runner.hidden = true; }
+$("runnerClose").onclick = closeRunner;
+
+const STEPS_P = ["You sent the brief", "Hormozi briefs the writers", "Writers write their proposals", "Hormozi judges and selects", "Hormozi sends you a Slack message", "You decide which go forward"];
+function setSteps(active, state, note){
+  const list = runMode.type === "process" ? STEPS_P : ["You sent the brief", "Writer drafts the template"];
+  $("rsteps").innerHTML = `<ol class="rsteps">` + list.map((t, i) => {
+    const s = i < active ? "done" : i === active ? state : "wait";
+    return `<li class="${s}"><span class="rn">${i + 1}</span><span>${esc(t)}${i === active && note ? `<small>${esc(note)}</small>` : ""}</span><em>${s === "done" ? "Done" : s === "run" ? "Working" : s === "fail" ? "Stopped" : s === "you" ? "Your turn" : ""}</em></li>`;
+  }).join("") + `</ol>`;
+}
+function parseJson(text){
+  const a = Math.min(...["[", "{"].map(c => { const i = text.indexOf(c); return i < 0 ? 1e9 : i; }));
+  const b = Math.max(text.lastIndexOf("]"), text.lastIndexOf("}"));
+  if (a === 1e9 || b <= a) throw new Error("no json");
+  return JSON.parse(text.slice(a, b + 1));
+}
+const words = t => (String(t).trim().match(/\S+/g) || []).length;
+const str = v => typeof v === "string" ? v : "";
+function failMsg(e){
+  const c = e && e.code;
+  if (c === "not_granted") return "Claude was not allowed to run inside this dashboard. Press Start again and choose Allow when asked.";
+  if (c === "rate_limited") return "Too many runs in a short time. Wait a minute, then press Start again.";
+  return "The run stopped before it finished" + (e && e.message ? ": " + e.message : ".") + " Press Start to try again.";
+}
+
+function writerPrompt(brief, methods){
+  return `You are the writing team of the Nexa Scale Advisors sales department. Write first-touch cold email TEMPLATES for Amazon brand owners. Return ONLY a JSON array, no other text.
+
+BRIEF FROM THE SALES MANAGER
+${brief}
+
+FACTS ALLOWED: Company is Nexa Scale Advisors (nexascaleadvisors.com). The offer is a Free Live Audit where four Amazon experts review the brand's Amazon account live with the owner. Anything stated in the brief above is also allowed.
+FACTS NOT ALLOWED unless the brief states them: audit length, view-only access, a PDF report, any number about ad spend, clients or results, any limit on slots, any price.
+
+RULES FOR EVERY EMAIL
+- Body is 90 words or fewer (Ross: 60 or fewer). Plain text, short sentences, 8th grade English.
+- One idea and exactly one question as the call to action. The goal is a one-line reply.
+- No links, no images, no attachments. No hype words. No fake familiarity. Never use the em dash character.
+- These are reusable templates: use the variables {{firstName}}, {{companyName}} and {{finding}} exactly in this form. Do not write a specific brand name or a specific finding into the body.
+- End the body with two lines: "Bojan" then "Nexa Scale Advisors".
+- Two subject lines, 2 to 6 words each, no clickbait.
+
+METHODS: write exactly one email per method, in this order.
+${methods.map(k => `- ${k} (${METHODS[k].by}): ${METHODS[k].rule}`).join("\n")}
+
+OUTPUT: a JSON array with one object per method: {"method":"<method key>","subject_a":"","subject_b":"","body":"","lever":"the one psychological lever used, in a few words","followup":"one line for the second touch"}. Use \\n for line breaks inside body.`;
+}
+function judgePrompt(brief, proposals){
+  return `You are the sales manager of the Nexa Scale Advisors sales department. Judge the writers' first-touch email templates strictly, using the published offer ideas of Alex Hormozi ($100M Offers, $100M Leads) as a checklist. Do not speak as him and do not invent quotes. Praise is not the job. Return ONLY a JSON object, no other text.
+
+THE OWNER'S BRIEF
+${brief}
+
+FACTS ALLOWED: Nexa Scale Advisors (nexascaleadvisors.com); a Free Live Audit where four Amazon experts review the account live with the owner; anything stated in the brief.
+NOT ALLOWED unless the brief states it: audit length, view-only access, a PDF report, numbers about ad spend, clients or results, slot limits, prices.
+
+HARD GATES (failing one means the template cannot pass as written)
+1 every claim is an allowed fact. 2 body is 90 words or fewer (ross: 60). 3 exactly one call to action, a question answerable in one line. 4 no link, image or attachment. 5 no em dash, no hype words, no fake familiarity. 6 scarcity or urgency only if the brief confirms a real limit. 7 the reader can say no easily. 8 variables are exactly {{firstName}}, {{companyName}}, {{finding}}. 9 it follows the owner's brief.
+
+SCORES, each 1 to 5, using the value equation (value rises with dream outcome and perceived likelihood, falls with time delay and effort):
+dream = points at a result the owner clearly wants. likelihood = a reason to believe it. speed = value arrives fast. effort = how little is asked of the reader. clarity = understood in one read on a phone. specificity = feels written for this brand once the variables are filled.
+Mark down a template that hides the offer, that claims value without showing any, or that a new team member could not send at volume without editing.
+
+VERDICT per template: "approve" if it passes every gate and the six scores add to 24 or more. "fix" if one edit would get it there: rewrite it yourself once, keep the writer's method, change as little as possible, and return the fixed version with the scores of the fixed version. "reject" otherwise.
+
+PROPOSALS
+${JSON.stringify(proposals)}
+
+OUTPUT: {"reviews":[{"method":"<method key>","gate_fail":"empty string if all gates pass after any fix, otherwise the gate that still fails","scores":{"dream":0,"likelihood":0,"speed":0,"effort":0,"clarity":0,"specificity":0},"verdict":"approve|fix|reject","reason":"one line: why it passed or failed","risk":"one line: the main risk if sent","change":"one line on what you changed, or empty","subject_a":"","subject_b":"","body":"final body, with \\n line breaks"}]} with one review per proposal, in the same order.`;
+}
+
+async function startRun(){
+  if (runBusy) return;
+  const briefText = $("rb-brief").value.trim(), finding = $("rb-finding").value.trim(), brand = $("rb-brand").value.trim();
+  const proc = runMode.type === "process", n = proc ? +$("rb-n").value : 1, toSlack = proc && $("rb-slack").checked;
+  if (!briefText){ $("rout").innerHTML = `<div class="note">Write your brief first, or press "Fill in a test example".</div>`; $("rb-brief").focus(); return; }
+  runBusy = true; $("rb-start").disabled = true; $("rb-start").textContent = "Running"; $("rout").innerHTML = ""; lastSel = [];
+  const done = () => { runBusy = false; const b = $("rb-start"); if (b){ b.disabled = false; b.textContent = "Start again"; } };
+  try {
+    const sample = window.claude && window.claude.use ? await window.claude.use("sample") : null;
+    if (!sample){ setSteps(1, "fail"); $("rout").innerHTML = `<div class="note">This view cannot run Claude inside the dashboard. Open the dashboard in Claude on the web or in the app while signed in, then press Start again.</div>`; return done(); }
+    const brief = `What the owner asked for: ${briefText}\nExample finding: ${finding || "none given"}\nExample brand: ${brand || "none given"}${proc ? `\nTemplates needed: ${n}` : ""}`;
+    const methods = proc ? Object.keys(METHODS) : [runMode.method];
+    setSteps(1, "run"); $("rout").innerHTML = `<h5>Writer brief</h5><pre class="tpl">${esc(brief)}</pre>`;
+    setSteps(proc ? 2 : 1, "run", "Usually under a minute");
+    const w = await sample(writerPrompt(brief, methods), {cache:false, onText: e => setSteps(proc ? 2 : 1, "run", `Writing, ${words(e.text)} words so far`)});
+    let props = parseJson(w.text); if (!Array.isArray(props)) props = [props];
+    props = props.filter(p => p && METHODS[p.method] && str(p.body)).map(p => ({method:p.method, subject_a:str(p.subject_a), subject_b:str(p.subject_b), body:str(p.body), lever:str(p.lever), followup:str(p.followup)}));
+    if (!props.length) throw {message:"the writers returned nothing usable"};
+    if (!proc){
+      setSteps(2, "done"); lastSel = props.map(p => ({...p, total:null}));
+      $("rout").innerHTML += `<h5>The template</h5>` + props.map((p, i) => tplCard(p, i)).join("") + `<p class="small">This is one writer's draft. It has not been judged. Run the Sales process to have the manager score it.</p>`;
+      wireRun(); return done();
+    }
+    $("rout").innerHTML += `<details class="rd"><summary>All ${props.length} proposals from the writers</summary>` + props.map(p => `<div class="prop"><b>${esc(METHODS[p.method].name)}</b> <span class="small">${words(p.body)} words</span><pre class="tpl">${esc("A: " + p.subject_a + "\nB: " + p.subject_b + "\n\n" + p.body)}</pre></div>`).join("") + `</details>`;
+    setSteps(3, "run", "Scoring every proposal");
+    const j = await sample(judgePrompt(brief, props), {cache:false, onText: () => setSteps(3, "run", "Scoring every proposal")});
+    const revs = (parseJson(j.text).reviews || []).filter(r => r && METHODS[r.method]).map(r => {
+      const sc = r.scores || {}, total = ["dream", "likelihood", "speed", "effort", "clarity", "specificity"].reduce((a, k) => a + (Math.max(0, Math.min(5, +sc[k] || 0))), 0);
+      const body = str(r.body) || (props.find(p => p.method === r.method) || {}).body || "";
+      const limit = r.method === "ross" ? 60 : 90, wc = words(body);
+      const gate = str(r.gate_fail) || (wc > limit ? `Body is ${wc} words, the limit is ${limit}` : "") || (body.includes(String.fromCharCode(8212)) ? "Contains an em dash" : "") || (/https?:\/\//.test(body) ? "Contains a link" : "");
+      const pass = !gate && total >= 24 && r.verdict !== "reject";
+      return {method:r.method, total, gate, pass, verdict:pass ? (r.verdict === "fix" ? "Fixed, approved" : "Approved") : "Rejected", reason:str(r.reason), risk:str(r.risk), change:str(r.change), subject_a:str(r.subject_a), subject_b:str(r.subject_b), body};
+    }).sort((a, b) => b.total - a.total);
+    if (!revs.length) throw {message:"the manager returned no verdicts"};
+    const sel = revs.filter(r => r.pass).slice(0, n); lastSel = sel;
+    $("rout").innerHTML += `<h5>The manager's verdicts</h5><div class="tblw"><table class="vt"><thead><tr><th>Writer</th><th>Score</th><th>Verdict</th></tr></thead><tbody>` +
+      revs.map(r => `<tr class="${sel.includes(r) ? "sel" : ""}"><td><b>${esc(METHODS[r.method].name)}</b><small>${esc(r.gate ? "Failed a check: " + r.gate : r.reason)}</small></td><td class="sc">${r.total}/30</td><td>${sel.includes(r) ? "Selected" : r.pass ? "Passed, not needed" : "Rejected"}</td></tr>`).join("") + `</tbody></table></div>`;
+    if (!sel.length){
+      setSteps(3, "fail", "No template reached 24 out of 30");
+      $("rout").innerHTML += `<div class="note">None of the six passed, so nothing is sent. The usual cause is a brief that is too thin. Add more detail on the offer or the finding and press Start again.</div>`;
+      return done();
+    }
+    if (sel.length < n) $("rout").innerHTML += `<div class="note">You asked for ${n}, but only ${sel.length} passed. Weak templates are not used to fill the number.</div>`;
+    $("rout").innerHTML += `<h5>Selected for you (${sel.length})</h5>` + sel.map((p, i) => tplCard(p, i)).join("") +
+      `<div class="rbtns" style="margin-top:10px"><button class="act solid ghost" id="rb-copyall">Copy the ticked templates</button><button class="act solid" id="rb-send">Send the ticked ones to my Slack</button></div><div id="rslack"></div>`;
+    wireRun();
+    if (toSlack){ setSteps(4, "run", "Sending to your Slack DM"); await sendSlack(sel, revs.length); } else setSteps(5, "you", "Tick the ones you approve. Slack is optional.");
+    done();
+  } catch (e){
+    setSteps(Math.max(1, document.querySelectorAll(".rsteps .done").length), "fail");
+    $("rout").innerHTML += `<div class="note">${esc(e instanceof SyntaxError || (e && e.message === "no json") ? "Claude's answer came back in a form the dashboard could not read. Press Start to try again." : failMsg(e))}</div>`;
+    done();
+  }
+}
+function tplCard(p, i){
+  const txt = "Subject A: " + p.subject_a + "\nSubject B: " + p.subject_b + "\n\n" + p.body;
+  return `<div class="tcard"><label class="chk"><input type="checkbox" class="pick" data-i="${i}" checked> <b>${i + 1}. ${esc(METHODS[p.method].name)}</b>${p.total != null ? ` <span class="pill p-ok">${p.total}/30 · ${esc(p.verdict)}</span>` : ""}</label><pre class="tpl">${esc(txt)}</pre>` +
+    (p.reason ? `<p class="small"><b>Why it passed:</b> ${esc(p.reason)}</p>` : "") + (p.risk ? `<p class="small"><b>Main risk:</b> ${esc(p.risk)}</p>` : "") + (p.change ? `<p class="small"><b>What the manager changed:</b> ${esc(p.change)}</p>` : "") + (p.followup ? `<p class="small"><b>Second touch idea:</b> ${esc(p.followup)}</p>` : "") +
+    `<button class="act solid ghost" data-copyt="${i}">Copy this template</button></div>`;
+}
+const tplText = p => `${METHODS[p.method].name}${p.total != null ? ` (${p.total}/30)` : ""}\nSubject A: ${p.subject_a}\nSubject B: ${p.subject_b}\n\n${p.body}`;
+const picked = () => [...document.querySelectorAll("#rout .pick")].filter(c => c.checked).map(c => lastSel[+c.dataset.i]).filter(Boolean);
+async function copyText(btn, text){
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+  catch (_) { btn.textContent = "Copy did not work here. Select the text above and copy it."; }
+}
+function wireRun(){
+  document.querySelectorAll("#rout [data-copyt]").forEach(b => b.onclick = () => copyText(b, tplText(lastSel[+b.dataset.copyt])));
+  const ca = $("rb-copyall"); if (ca) ca.onclick = () => { const p = picked(); if (p.length) copyText(ca, p.map(tplText).join("\n\n----------\n\n")); else ca.textContent = "Tick at least one template"; };
+  const sb = $("rb-send"); if (sb) sb.onclick = async () => { const p = picked(); if (!p.length){ sb.textContent = "Tick at least one template"; return; } sb.disabled = true; setSteps(4, "run", "Sending to your Slack DM"); await sendSlack(p, 6); sb.disabled = false; };
+}
+let slackSent = false;
+async function sendSlack(list, reviewed){
+  const box = $("rslack"), say = (t, cls) => { box.innerHTML = `<div class="${cls || "fx"}" style="margin-top:8px">${esc(t)}</div>`; };
+  if (slackSent){ say("Already sent to Slack in this run. Start a new run to send again.", "note"); setSteps(5, "you", "Tick the ones you approve."); return; }
+  try {
+    const mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null;
+    if (!mcp){ say("Slack cannot be reached from this view. Use Copy the ticked templates and paste them where you need them.", "note"); setSteps(5, "you", "Slack was skipped. Tick the ones you approve."); return; }
+    const date = new Date().toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric", timeZone:"Europe/Skopje"});
+    const parts = [`**Outreach templates for review, ${date}.** ${list.length} selected out of ${reviewed} reviewed. Sales manager review (Hormozi lens).`]
+      .concat(list.map((p, i) => `**${i + 1}. ${METHODS[p.method].name}${p.total != null ? `, ${p.total}/30` : ""}**\nSubject A: ${p.subject_a}\nSubject B: ${p.subject_b}\n\`\`\`\n${p.body}\n\`\`\`${p.reason ? `\nWhy it passed: ${p.reason}` : ""}${p.risk ? `\nMain risk: ${p.risk}` : ""}`));
+    let msg = parts.join("\n\n"); if (msg.length > 4800) msg = msg.slice(0, 4780) + "\n(cut for length)";
+    slackSent = true;
+    await mcp.callTool("Slack", "slack_send_message", {channel_id:"U03UD9796F6", message:msg});
+    say("Sent to your Slack DM. Open Slack and look in your own direct message."); setSteps(5, "you", "Tick the ones you approve.");
+  } catch (e){
+    const c = e && e.code;
+    if (c === "not_in_manifest" || c === "approval_required" || c === "consent_required" || c === "cancelled"){ slackSent = false; say("Slack was not allowed for this dashboard, so nothing was sent. Press the Slack button again and choose Allow, or copy the templates.", "note"); }
+    else if (c === "needs_reauth" || c === "server_not_connected" || c === "selection_required"){ slackSent = false; say("Slack is not connected for this dashboard. Reconnect Slack in Claude's Settings, Connectors, then press the Slack button again.", "note"); }
+    else say("Slack did not confirm the message. It may or may not have arrived, so check your Slack DM before sending again.", "note");
+    setSteps(5, "you", "Tick the ones you approve.");
+  }
+}
+
+/* taps */
+function setConn(id){
+  activeConn = activeConn === id ? null : id; render();
+  if (activeConn){
+    const n = document.querySelectorAll(".row.hit").length;
+    frame(0, 0, W, H, true);
+    document.getElementById("stepName").textContent = C(activeConn).name;
+    document.getElementById("stepHint").textContent = n ? `Used by ${n} row${n > 1 ? "s" : ""}, highlighted` : "Connected, not used by any task or skill yet";
+  } else go(0);
+}
+function showSheet(){ sheet.classList.add("open"); sheet.setAttribute("aria-hidden", "false"); document.getElementById("sx").onclick = closeSheet; }
+function closeSheet(){ sheet.classList.remove("open"); sheet.setAttribute("aria-hidden", "true"); }
+function openRow(id){
+  const r = R(id), [lab, cls] = P[r.s], x = EX[r.id];
+  sheet.innerHTML = `<div class="shead"><h4>${esc(r.name)}</h4><button class="x" id="sx" aria-label="Close details">✕</button></div><span class="pill ${cls}">${lab}</span> <span class="pill p-skill">${esc(r.dept.name)}</span>` +
+    (RUNQ[r.id] ? `<button class="go" id="runRow" style="margin:4px 0 2px">Run it</button>` : "") + (RUN[r.id] ? `<button class="act solid ghost" id="dashRow">Or run it inside the dashboard</button>` : "") +
+    (x ? `<h5>Why it exists</h5><p>${esc(x.why)}</p><h5>What it does, step by step</h5><ol class="steps">${x.steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol><h5>How to use it</h5><p class="use">${esc(x.use)}</p><h5>What you get</h5><p>${esc(x.get)}</p><h5>Good to know</h5><p>${esc(x.know)}</p>` : `<p>${esc(r.what)}</p>`) +
+    (r.t === "sched" ? `<h5>Schedule</h5><dl class="kv"><dt>When</dt><dd>${esc(r.when)}</dd><dt>Last run</dt><dd>${esc(r.last)}</dd><dt>Next run</dt><dd>${esc(r.next)}</dd><dt>Approvals</dt><dd>${esc(r.approve)}</dd></dl>` : "") +
+    (r.uses.length ? `<h5>Connectors it uses</h5><div class="minis">${r.uses.map(u => `<span class="mini">${esc(C(u).name)}</span>`).join("")}</div>` : "") +
+    (r.note ? `<div class="note">${esc(r.note)}</div>` : "") + `<button class="act" id="rmRow">Remove from chart</button>`;
+  sheet.scrollTop = 0; showSheet(); document.getElementById("rmRow").onclick = () => remove("r:" + r.id);
+  const rb = document.getElementById("runRow"); if (rb) rb.addEventListener("click", () => { closeSheet(); runGo(r.id); });
+  const dr = document.getElementById("dashRow"); if (dr) dr.onclick = () => inDash(r.id);
+}
+function inDash(id){
+  const x = RUN[id]; if (!x) return;
+  if (x.kind === "process") return openRunner({type:"process"});
+  if (x.kind === "writer") return openRunner({type:"writer", method:id.slice(5)});
+  return openRunner({type:"text", id});
+}
+const toast = document.getElementById("toast");
+function toastHtml(title, lines, btn){
+  toast.innerHTML = `<div class="tt"><b>${esc(title)}</b>${lines.map(l => `<span>${l}</span>`).join("")}${btn ? `<button class="tbtn" id="toastBtn">${esc(btn)}</button>` : ""}</div><button class="x" id="toastX" aria-label="Close message">✕</button>`;
+  toast.hidden = false; document.getElementById("toastX").onclick = () => { toast.hidden = true; };
+  return document.getElementById("toastBtn");
+}
+const cmdOf = id => { const q = RUNQ[id].trim(); return `<code>${esc(q.length > 70 ? q.slice(0, 70) + "..." : q)}</code>`; };
+/* Run opens a new chat in the Claude desktop app. Only the installed Mac or Windows app of this dashboard may open another app; the panel inside Claude and the phone app block it. */
+let DESK = null;
+const DESKP = (async () => {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    DESK = await window.claude.use("desktop");
+    if (DESK && DESK.app) {
+      const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+      g.fillStyle = "#11151c"; g.fillRect(0, 0, 256, 256);
+      g.strokeStyle = "#f26a2e"; g.lineWidth = 10; g.lineCap = "round";
+      g.beginPath(); g.moveTo(128, 84); g.lineTo(128, 128); g.moveTo(64, 172); g.lineTo(64, 128); g.lineTo(192, 128); g.lineTo(192, 172); g.moveTo(128, 128); g.lineTo(128, 172); g.stroke();
+      g.fillStyle = "#f26a2e"; g.fillRect(100, 44, 56, 40);
+      g.fillStyle = "#f4f1ea"; [64, 128, 192].forEach(x => g.fillRect(x - 24, 172, 48, 36));
+      DESK.app.dock.setIcon(c.toDataURL("image/png")).catch(() => {});
+    }
+  } catch (e) { DESK = null; }
+})();
+function openInApp(id){
+  return new Promise(async resolve => {
+    let done = false; const fin = v => { if (!done) { done = true; resolve(v); } };
+    try {
+      const url = "claude://claude.ai/new?q=" + encodeURIComponent(RUNQ[id]);
+      let plat = "darwin"; try { plat = await DESK.os.platform(); } catch (e) {}
+      const cp = plat === "win32" ? DESK.childProcess.spawn("cmd", ["/c", "start", "", url]) : DESK.childProcess.spawn("open", [url]);
+      cp.on("error", e => fin(String(e && e.message || e)));
+      cp.on("exit", code => fin(code === 0 ? "" : "The system could not open the Claude app (code " + code + ")."));
+      setTimeout(() => fin(""), 6000);
+    } catch (e) { fin(String(e && e.message || e)); }
+  });
+}
+/* Run queue: a press of Run adds one row to the queue sheet. A scheduled task checks it every 15 minutes, runs the command and reports to Slack. */
+const QSHEET = "1eMUJ43k9_75mbJ6zGR09SDix1eR_Jwrn8QnS8RhlMdI", GS = "Google Sheets";
+let QROWS = [], QERR = "", MCP = null;
+const qCls = st => /^done/i.test(st) ? "q-done" : /^fail/i.test(st) ? "q-failed" : /^wait/i.test(st) ? "q-waiting" : /^skip/i.test(st) ? "q-skipped" : "";
+const qLast = id => { for (let i = QROWS.length - 1; i >= 0; i--) if (QROWS[i].row === id) return QROWS[i]; return null; };
+const qTime = v => { const m = /(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(v || ""); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : NaN; };
+const qFresh = q => { const t = qTime(q.fin || q.req); return !isFinite(t) || Date.now() - t < 36e5 * 24; };
+function qBadge(id){ const q = qLast(id); if (!q || !q.status || !qFresh(q)) return ""; return `<span class="qs ${qCls(q.status)}">${esc(q.status)}</span>`; }
+function qTake(payload){
+  const v = payload && (payload.values || (payload.content && payload.content.values)) || [];
+  QROWS = v.filter(r => r && r[0]).map(r => ({id:String(r[0]), req:String(r[1] || ""), row:String(r[2] || ""), name:String(r[3] || ""), cmd:String(r[4] || ""), status:String(r[5] || ""), fin:String(r[7] || ""), result:String(r[8] || "")}));
+  QERR = ""; render();
+}
+const mcpMsg = e => { const c = e && e.code; return c === "server_not_connected" ? "Google Sheets is not connected. Add it in Claude Settings, Connectors." : c === "needs_reauth" ? "Google Sheets needs to be reconnected in Claude Settings, Connectors." : c === "not_in_manifest" || c === "approval_required" || c === "consent_required" ? "This page is not allowed to use Google Sheets yet. Press Run again and choose Allow when Claude asks." : c === "blocked_by_policy" ? "Your organization blocks this page from using Google Sheets." : "The queue could not be reached (" + (c || "unknown") + "). Try again in a moment."; };
+const MCPP = (async () => { try { if (window.claude && window.claude.use) MCP = await window.claude.use("mcp"); } catch (e) { MCP = null; } return MCP; })();
+let qWatching = false;
+function qWatch(){
+  if (qWatching || !MCP) return; qWatching = true;
+  try { MCP.watchTool(GS, "get_values", {spreadsheetId:QSHEET, range:"Queue!A2:J500"}, ev => { if (ev.type === "data") qTake(ev.result && ev.result.payload); else { QERR = mcpMsg(ev.error); if (/not allowed|approval/i.test(QERR)) qWatching = false; } }, {refetchInterval:60000}); } catch (e) { qWatching = false; }
+}
+MCPP.then(() => qWatch());
+async function qRefresh(){ if (!MCP) return; try { const r = await MCP.callTool(GS, "get_values", {spreadsheetId:QSHEET, range:"Queue!A2:J500"}, {cache:{refresh:true}}); qTake(r.payload); qWatch(); } catch (e) { QERR = mcpMsg(e); } }
+function openQueue(id){
+  const r = R(id), base = RUNQ[id], needs = /: $/.test(base), opt = !needs && / $/.test(base), last = qLast(id);
+  const busy = last && /^(queued|running)$/i.test(last.status) && qFresh(last);
+  sheet.innerHTML = `<div class="shead"><h4>Run: ${esc(r.name)}</h4><button class="x" id="sx" aria-label="Close">✕</button></div><div class="qform">` +
+    `<p class="small" style="margin-top:6px">Runs by itself within 15 minutes. The result comes to your Slack DM and shows on this row.</p><code>${esc(base.trim().length > 160 ? base.trim().slice(0, 160) + "..." : base.trim())}</code>` +
+    (needs || opt ? `<label for="qdet">${needs ? "Your details (needed)" : "Anything to add? (optional)"}</label><textarea id="qdet" rows="4" placeholder="${needs ? "Type the brief, the plan or the details here" : "For example a topic, a brand name or a link"}"></textarea>` : "") +
+    (REAL[id] ? `<p class="warn">This one makes real changes (it can publish, post or create things). It will run without asking you again.</p>` : "") +
+    (busy ? `<p class="warn">This row is already ${esc(last.status.toLowerCase())}. A second request for the same command is skipped.</p>` : "") +
+    `<p class="err" id="qerr" hidden></p></div><button class="go" id="qgo" style="margin-top:12px">${REAL[id] ? "Yes, run it" : "Run it"}</button>`;
+  sheet.scrollTop = 0; showSheet();
+  const btn = document.getElementById("qgo"), err = document.getElementById("qerr"), det = document.getElementById("qdet");
+  const fail = m => { err.textContent = m; err.hidden = false; btn.disabled = false; btn.textContent = REAL[id] ? "Yes, run it" : "Run it"; };
+  btn.onclick = async () => {
+    const d = det ? det.value.trim() : "";
+    if (needs && !d) { fail("Type your details first."); det.focus(); return; }
+    btn.disabled = true; btn.textContent = "Adding to the queue..."; err.hidden = true;
+    await MCPP;
+    if (!MCP) return fail("This view cannot reach your connectors. Open the dashboard inside Claude while signed in.");
+    const now = new Date(), stamp = now.toISOString().slice(0, 16).replace("T", " ");
+    const qid = id + "-" + now.getTime().toString(36);
+    try {
+      await MCP.callTool(GS, "append_values", {spreadsheetId:QSHEET, range:"Queue!A1", values:[[qid, stamp, id, r.name, (base + d).trim(), "Queued", "", "", "", REAL[id] ? "yes" : "no"]]}, {cache:false});
+    } catch (e) {
+      if (e && (e.code === "server_unavailable" || e.code === "upstream_error")) { await qRefresh(); if (QROWS.some(x => x.id === qid)) { closeSheet(); return toastHtml("Queued", ["Starts within 15 minutes. The result comes to your Slack DM."]); } }
+      return fail(mcpMsg(e));
+    }
+    QROWS.push({id:qid, req:stamp, row:id, name:r.name, cmd:(base + d).trim(), status:"Queued", fin:"", result:""}); render();
+    closeSheet(); toastHtml("Queued: " + r.name, ["Starts within 15 minutes. The result comes to your Slack DM and the row shows Done."]);
+    qWatch(); setTimeout(qRefresh, 4000);
+  };
+}
+function openRuns(){
+  const rows = QROWS.slice(-12).reverse();
+  sheet.innerHTML = `<div class="shead"><h4>Runs</h4><button class="x" id="sx" aria-label="Close">✕</button></div><p class="small" style="margin-top:6px">What you started with a Run button. The queue is checked every 15 minutes.</p>` +
+    (QERR ? `<p class="small">${esc(QERR)}</p>` : "") +
+    (rows.length ? `<ul class="rlist qlist">` + rows.map(q => `<li><b><span class="qs ${qCls(q.status)}">${esc(q.status || "?")}</span>${esc(q.name || q.row)}</b><small>Asked ${esc(q.req)} UTC${q.fin ? " · finished " + esc(q.fin) : ""}</small>${q.result ? `<small>${esc(q.result)}</small>` : ""}</li>`).join("") + `</ul>` : `<p class="small">Nothing has been run from the dashboard yet.</p>`) +
+    `<button class="act solid ghost" id="qref">Refresh</button>`;
+  sheet.scrollTop = 0; showSheet(); document.getElementById("qref").onclick = async () => { await MCPP; await qRefresh(); openRuns(); };
+}
+async function runGo(id){
+  if (!RUNQ[id]) return;
+  if (DESK && DESK.childProcess) {
+    const tail = (/[: ]$/.test(RUNQ[id]) ? "Add your details, then press send." : "Press send there and it runs.") + (REAL[id] ? " This one makes real changes." : "");
+    toastHtml("Opening a new Claude chat", ["The message box is filled with: " + cmdOf(id), esc(tail)]);
+    const err = await openInApp(id);
+    if (!err) return;
+  }
+  toast.hidden = true; openQueue(id);
+}
+function launch(id){ closeSheet(); runGo(id); }
+function openDeptRun(did){
+  const d = DEPTS.find(x => x.id === did), rs = d.rows.filter(r => rowOn(r) && RUNQ[r.id]);
+  sheet.innerHTML = `<div class="shead"><h4>Run: ${esc(d.name)}</h4><button class="x" id="sx" aria-label="Close">✕</button></div><p class="small" style="margin-top:6px">Pick one. It runs by itself within 15 minutes and reports to your Slack DM.</p><ul class="rlist">` +
+    rs.map(r => `<li><span>${esc(r.name)}<small>${esc(r.sub || (r.t === "sched" ? "Scheduled task" : "Skill"))}</small></span><button class="rgo" data-go="${r.id}">Run</button></li>`).join("") + `</ul>`;
+  sheet.scrollTop = 0; showSheet(); sheet.querySelectorAll("[data-go]").forEach(a => a.addEventListener("click", () => { closeSheet(); runGo(a.dataset.go); }));
+}
+function tap(el){
+  if (!el) return;
+  const rm = el.closest("[data-rm]"), conn = el.closest(".conn"), row = el.closest(".row"), mod = el.closest(".module");
+  const si = mod ? STOPS.findIndex(s => s.el === mod.id) : -1;
+  if (mod && si > -1 && si !== stop && T.k < 0.55) return go(si);
+  if (rm && document.body.classList.contains("edit") && (T.k >= 0.3 || !conn)) return remove(rm.dataset.rm);
+  const rn = el.closest("[data-run]"), rd = el.closest("[data-rund]");
+  if (rn) return launch(rn.dataset.run);
+  if (rd) return openDeptRun(rd.dataset.rund);
+  if (conn) return setConn(conn.dataset.c);
+  if (row) return openRow(row.dataset.r);
+  if (mod){ if (si > -1 && si !== stop) go(si); return; }
+  closeSheet();
+}
+world.addEventListener("click", e => { if (e.detail === 0) tap(e.target); });
+document.addEventListener("keydown", e => { if (!runner.hidden){ if (e.key === "Escape") closeRunner(); return; } if (e.key === "Escape") closeSheet(); if (e.key === "ArrowRight") go(stop + 1); if (e.key === "ArrowLeft") go(stop - 1); });
+window.addEventListener("resize", () => go(stop, false));
+render(); go(0, false);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { render(); go(stop, false); });
+</script>
+</body>
+</html>
