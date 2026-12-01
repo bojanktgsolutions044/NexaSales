@@ -1172,7 +1172,7 @@ function openRow(id){
     (r.t === "sched" ? `<h5>Schedule</h5><dl class="kv"><dt>When</dt><dd>${esc(r.when)}</dd><dt>Last run</dt><dd>${esc(r.last)}</dd><dt>Next run</dt><dd>${esc(r.next)}</dd><dt>Approvals</dt><dd>${esc(r.approve)}</dd></dl>` : "") +
     (r.uses.length ? `<h5>Connectors it uses</h5><div class="minis">${r.uses.map(u => `<span class="mini">${esc(C(u).name)}</span>`).join("")}</div>` : "") +
     (r.link ? `<a class="go alt" href="${esc(r.link[0])}" target="_blank" rel="noopener" style="margin-top:10px">${esc(r.link[1])} ↗</a>` : "") +
-    (r.note ? `<div class="note">${esc(r.note)}</div>` : "") + `<button class="act" id="rmRow">Remove from chart</button>`;
+    (r.note ? `<div class="note">${esc(r.note)}</div>` : "") + `<button class="act" id="rmRow">Remove from dashboard</button><p class="small" style="margin-top:6px">Only hides it here. The skill or task itself stays and keeps working. Bring it back any time with the Removed button at the top.</p>`;
   sheet.scrollTop = 0; showSheet(); document.getElementById("rmRow").onclick = () => remove("r:" + r.id);
   const rb = document.getElementById("runRow"); if (rb) rb.addEventListener("click", () => { closeSheet(); runGo(r.id); });
   const dr = document.getElementById("dashRow"); if (dr) dr.onclick = () => inDash(r.id);
