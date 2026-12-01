@@ -623,11 +623,10 @@ const RUNQ = {
   "sk-article":"/amazon-article", "sk-news":"/amazon-news", "sk-backlinks":"/amazon-backlinks",
   "triage-va":TASKRUN("Daily Inbox Triage (VA Invoicing)", "trig_01BavcZds6Bp6K8eTEZ7FHLb"),
   "triage-old":TASKRUN("Daily inbox triage to Slack #updates, the older paused copy", "trig_018bXJ3KZ3LNwcDUhK517TLU"),
-  "email-loop":TASKRUN("Email loop", "trig_013BpHkurac8hQfd6GyWDYS7"),
   "badge":TASKRUN("Nexa hero badge: switch to Q1 2027 intake", "trig_018yVv744wBQSh3H9Y8oZL53"),
   "sk-media":"/media-strategist ", "sk-adresearch":"/ad-research ", "md-image":"Create one image with Higgsfield (model gpt_image_2_6, quality high). Nexa style: deep navy-black background #0E1116, gold accent #E3B85A, white Inter text, flat premium editorial look, no photos of people, no company logos. Tell me the credit cost before you generate. Brief: ", "md-carousel":"Create a carousel of 5 to 7 slides with Higgsfield (model gpt_image_2_6, aspect ratio 4:5). Nexa style: deep navy-black background #0E1116, gold accent #E3B85A, white Inter text, flat premium editorial look, no photos of people, no company logos. Show me the slide plan and the credit cost before you generate. Topic: ", "md-video":"Create a short video with Higgsfield. Load the video-making skill first. Nexa style: deep navy-black background #0E1116, gold accent #E3B85A, white Inter text, flat premium editorial look, no photos of people, no company logos. Show me the plan and the credit cost before you generate. Brief: ", "sk-lovable":"/lovable ", "sk-sop":"/sop ", "sk-football":"/footballbet ", "sk-nba":"/nba"
 };
-const REAL = {"md-image":1, "md-carousel":1, "md-video":1, "replies-daily":1, "sk-replies":1, "sk-build":1, "article":1, "sk-article":1, "news":1, "sk-news":1, "social":1, "sk-social":1, "backlinks":1, "sk-backlinks":1, "sk-instantly":1, "triage-va":1, "triage-old":1, "leads":1};
+const REAL = {"badge":1, "triage-old":1, "md-image":1, "md-carousel":1, "md-video":1, "replies-daily":1, "sk-replies":1, "sk-build":1, "article":1, "sk-article":1, "news":1, "sk-news":1, "social":1, "sk-social":1, "backlinks":1, "sk-backlinks":1, "sk-instantly":1, "triage-va":1, "triage-old":1, "leads":1};
 /* The phone app only accepts links to a new session composer (claude://code/new). The desktop app accepts claude://claude.ai/new. */
 const MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || ""));
 const appUrl = id => (MOBILE ? "claude://code/new?q=" : "claude://claude.ai/new?q=") + encodeURIComponent(RUNQ[id]);
@@ -1150,12 +1149,19 @@ function setConn(id){
   } else go(0);
 }
 function showSheet(){ sheet.classList.add("open"); sheet.setAttribute("aria-hidden", "false"); document.getElementById("sx").onclick = closeSheet; }
+/* How to use a row: inside the installed app Run opens a Claude chat, elsewhere it goes to the queue. */
+function useText(r, x){
+  const q = RUNQ[r.id];
+  if (!q || !(DESK && DESK.childProcess)) return x.use;
+  const needs = /: $/.test(q), opt = !needs && / $/.test(q), cmd = q.trim().length > 60 ? "the request" : q.trim();
+  return "Press Run. A new Claude chat opens with " + cmd + " already typed. " + (needs ? "Add your details after it, then press send." : opt ? "Press send, or add a detail first (a topic, a brand, a focus)." : "Press send and it starts right away.") + (REAL[r.id] ? " It makes real changes, so read the command before you send." : "");
+}
 function closeSheet(){ sheet.classList.remove("open"); sheet.setAttribute("aria-hidden", "true"); }
 function openRow(id){
   const r = R(id), [lab, cls] = P[r.s], x = EX[r.id];
   sheet.innerHTML = `<div class="shead"><h4>${esc(r.name)}</h4><button class="x" id="sx" aria-label="Close details">✕</button></div><span class="pill ${cls}">${lab}</span> <span class="pill p-skill">${esc(r.dept.name)}</span>` +
     (RUNQ[r.id] ? `<button class="go" id="runRow" style="margin:4px 0 2px">Run it</button>` : "") + (RUN[r.id] ? `<button class="act solid ghost" id="dashRow">Or run it inside the dashboard</button>` : "") +
-    (x ? `<h5>Why it exists</h5><p>${esc(x.why)}</p><h5>What it does, step by step</h5><ol class="steps">${x.steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol><h5>How to use it</h5><p class="use">${esc(x.use)}</p><h5>What you get</h5><p>${esc(x.get)}</p><h5>Good to know</h5><p>${esc(x.know)}</p>` : `<p>${esc(r.what)}</p>`) +
+    (x ? `<h5>Why it exists</h5><p>${esc(x.why)}</p><h5>What it does, step by step</h5><ol class="steps">${x.steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol><h5>How to use it</h5><p class="use">${esc(useText(r, x))}</p><h5>What you get</h5><p>${esc(x.get)}</p><h5>Good to know</h5><p>${esc(x.know)}</p>` : `<p>${esc(r.what)}</p>`) +
     (r.t === "sched" ? `<h5>Schedule</h5><dl class="kv"><dt>When</dt><dd>${esc(r.when)}</dd><dt>Last run</dt><dd>${esc(r.last)}</dd><dt>Next run</dt><dd>${esc(r.next)}</dd><dt>Approvals</dt><dd>${esc(r.approve)}</dd></dl>` : "") +
     (r.uses.length ? `<h5>Connectors it uses</h5><div class="minis">${r.uses.map(u => `<span class="mini">${esc(C(u).name)}</span>`).join("")}</div>` : "") +
     (r.note ? `<div class="note">${esc(r.note)}</div>` : "") + `<button class="act" id="rmRow">Remove from chart</button>`;
@@ -1307,7 +1313,7 @@ async function runGo(id){
 function launch(id){ closeSheet(); runGo(id); }
 function openDeptRun(did){
   const d = DEPTS.find(x => x.id === did), rs = d.rows.filter(r => rowOn(r) && RUNQ[r.id]);
-  sheet.innerHTML = `<div class="shead"><h4>Run: ${esc(d.name)}</h4><button class="x" id="sx" aria-label="Close">✕</button></div><p class="small" style="margin-top:6px">Pick one. It runs by itself within 15 minutes and reports to your Slack DM.</p><ul class="rlist">` +
+  sheet.innerHTML = `<div class="shead"><h4>Run: ${esc(d.name)}</h4><button class="x" id="sx" aria-label="Close">✕</button></div><p class="small" style="margin-top:6px">${DESK && DESK.childProcess ? "Pick one. A new Claude chat opens with the command typed in. Press send there." : "Pick one. It runs by itself within 15 minutes and reports to your Slack DM."}</p><ul class="rlist">` +
     rs.map(r => `<li><span>${esc(r.name)}<small>${esc(r.sub || (r.t === "sched" ? "Scheduled task" : "Skill"))}</small></span><button class="rgo" data-go="${r.id}">Run</button></li>`).join("") + `</ul>`;
   sheet.scrollTop = 0; showSheet(); sheet.querySelectorAll("[data-go]").forEach(a => a.addEventListener("click", () => { closeSheet(); runGo(a.dataset.go); }));
 }
