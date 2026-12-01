@@ -104,6 +104,7 @@ body.edit .editbar{display:block}
 .mc{width:24px; height:24px; border-radius:7px; display:grid; place-items:center; font-family:var(--display); font-weight:900; font-size:10px; color:#fff; flex:none}
 .mc.none{background:var(--off-bg); color:var(--muted)}
 .dot{width:11px; height:11px; border-radius:50%; flex:none}
+.d-app{background:var(--new); border-radius:3px}
 .d-ok{background:var(--ok)} .d-warn{background:var(--warn)} .d-new{background:var(--new)} .d-off{background:var(--off)} .d-skill{background:transparent; border:2px solid var(--line)} .d-auto{background:var(--ok)} .d-later{background:var(--new)} .d-plan{background:transparent; border:2px dashed var(--new)}
 .row.dim{opacity:.22}
 .row.isplan{border-style:dashed; background:transparent}
@@ -311,12 +312,14 @@ const CONNECTORS = [
   {id:"apollo", name:"Apollo.io", mono:"Ap", color:"#3d4250"},
   {id:"vibe", name:"VibeProspecting", mono:"Vp", color:"#0f8a94"}
 ];
-const P = {ok:["Running","p-ok"], warn:["Check","p-warn"], new:["First run soon","p-new"], off:["Paused","p-off"], skill:["Skill, on demand","p-skill"], plan:["Not built yet, in progress","p-new"]};
+const P = {app:["App, source of truth","p-new"], auto:["Made automatically","p-ok"], ok:["Running","p-ok"], warn:["Check","p-warn"], new:["First run soon","p-new"], off:["Paused","p-off"], skill:["Skill, on demand","p-skill"], plan:["Not built yet, in progress","p-new"]};
 P.auto = ["Runs automatically","p-ok"];
 P.later = ["Starts on a set date","p-new"];
 const HAND = "Run by hand any time";
 const DEPTS = [
-  {id:"leadgen", name:"Lead Generation", desc:"Where new Nexa leads come in and get flagged to the team.", rows:[
+  {id:"leadgen", name:"Lead Generation", desc:"Where Nexa leads are kept, and how new ones get flagged to the team.", rows:[
+    {id:"app-nexaflow", t:"app", s:"app", name:"Nexa Flow: Scraped Brands", when:"Source of truth for leads. 4,769 on 1 Dec", uses:["lovable"], link:["https://lovable.dev/projects/f30b8102-320f-48bb-815f-7f127e972309", "Open Nexa Flow in Lovable"],
+     what:"Your Lovable app Nexa Flow. Its Scraped Brands tab holds every lead and is the source of truth for lead generation."},
     {id:"leads", t:"sched", s:"ok", name:"New audit lead to Slack", when:"Every hour at :41", uses:["sheets","slack"], term:"nexa_leads_hourly", st:["g","fired 10:41"],
      what:"Reads the Audit Submissions sheet, posts a thread in #nexa-leads for each new row, tags you, Dejan and Aleksandar, then marks the row as notified so nothing is posted twice.",
      last:"Today 10:41 (fired)", next:"Today 11:41", approve:"Automatic"},
@@ -443,6 +446,10 @@ const AUTO = "Nothing to type. It runs by itself.";
 const MERGED = new Set(["replies-daily", "sk-improve"]);
 DEPTS.forEach(d => { d.rows = d.rows.filter(r => !MERGED.has(r.id)); (d.flow || []).forEach(st => { if (st.rows) st.rows = st.rows.filter(id => !MERGED.has(id)); }); if (d.after && Array.isArray(d.after.rows)) d.after.rows = d.after.rows.filter(id => !MERGED.has(id)); });
 const EX = {
+  "app-nexaflow":{why:"Every lead for Nexa outreach lives in one place, so nobody has to ask which list is the current one. From 1 December 2026 that place is the Scraped Brands tab of Nexa Flow.",
+    steps:["Nexa Flow is your Lovable app for the Nexa sales team: leads, outreach tracking and the audit pipeline.","The Scraped Brands tab receives every new lead as it is found.","It is the source of truth: if a lead is not there, it does not count.","The main dashboard of Nexa Flow counts its lead numbers from this tab."],
+    use:"Press the link below to open the project in Lovable, then open the app and go to Lead Generation, Scraped Brands.", get:"The full, current list of leads with their contact details.",
+    know:"The outreach skills (/instantly-outreach, /hormozi-review, /reply-review) still read leads from the Lead Database Google Sheet. They have not been switched to Scraped Brands yet. You said you will update the processes afterwards."},
   "leads":{why:"A prospect who fills in the audit form on nexascaleadvisors.com is the hottest lead Nexa gets. This task makes sure you, Dejan and Aleksandar see it within the hour, not days later in a spreadsheet.",
     steps:["Opens the Audit Submissions Google Sheet.","Finds rows where the Slack Notified column is still empty.","Posts a thread in #nexa-leads titled New Audit: company name, with email, name, website, phone and source inside.","Tags the three of you in the thread.","Writes Yes and the time into the Slack Notified column, so the same lead is never posted twice."],
     use:AUTO + " Every hour.", get:"One Slack thread per new lead. If there are no new leads, it posts nothing.",
@@ -742,7 +749,7 @@ function render(){
   });
   html += `<div class="node hub"><strong>Claude</strong><span>runs the schedule, calls the connectors</span></div>`;
   depts.forEach((d, di) => {
-    const rs = d.rows.filter(rowOn), sc = rs.filter(r => r.t === "sched"), sk = rs.filter(r => r.t === "skill");
+    const rs = d.rows.filter(rowOn), sc = rs.filter(r => r.t === "sched"), sk = rs.filter(r => r.t === "skill"), ap = rs.filter(r => r.t === "app");
     const count = [sc.length ? sc.length + " scheduled" : "", sk.length ? sk.length + " skill" + (sk.length > 1 ? "s" : "") : ""].filter(Boolean).join(" · ");
     const rowHtml = r => {
       const chips = r.uses.length ? r.uses.slice(0, 2).map(u => `<span class="mc" style="background:${C(u).color}">${C(u).mono}</span>`).join("") : `<span class="mc none">/</span>`;
@@ -767,7 +774,7 @@ function render(){
           (d.after && d.after.rows.map(R).some(rowOn) ? `<div class="grp" style="margin-top:6px">${esc(d.after.title)}</div>` + d.after.rows.map(R).filter(rowOn).map(rowHtml).join("") : "")
         : rs.some(r => r.sub)
         ? [...new Set(rs.map(r => r.sub || "Other"))].map(g => `<div class="grp">${esc(g)}</div>` + rs.filter(r => (r.sub || "Other") === g).map(rowHtml).join("")).join("")
-        : (sc.length ? `<div class="grp">Runs on a schedule</div>` + sc.map(rowHtml).join("") : "") +
+        : (ap.length ? `<div class="grp">Apps and data</div>` + ap.map(rowHtml).join("") : "") + (sc.length ? `<div class="grp">Runs on a schedule</div>` + sc.map(rowHtml).join("") : "") +
           (sk.length ? `<div class="grp">Skills you run by hand</div>` + sk.map(rowHtml).join("") : "")) + `</div></div>`;
   });
   const sched = rows.filter(r => r.t === "sched");
@@ -1164,6 +1171,7 @@ function openRow(id){
     (x ? `<h5>Why it exists</h5><p>${esc(x.why)}</p><h5>What it does, step by step</h5><ol class="steps">${x.steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol><h5>How to use it</h5><p class="use">${esc(useText(r, x))}</p><h5>What you get</h5><p>${esc(x.get)}</p><h5>Good to know</h5><p>${esc(x.know)}</p>` : `<p>${esc(r.what)}</p>`) +
     (r.t === "sched" ? `<h5>Schedule</h5><dl class="kv"><dt>When</dt><dd>${esc(r.when)}</dd><dt>Last run</dt><dd>${esc(r.last)}</dd><dt>Next run</dt><dd>${esc(r.next)}</dd><dt>Approvals</dt><dd>${esc(r.approve)}</dd></dl>` : "") +
     (r.uses.length ? `<h5>Connectors it uses</h5><div class="minis">${r.uses.map(u => `<span class="mini">${esc(C(u).name)}</span>`).join("")}</div>` : "") +
+    (r.link ? `<a class="go alt" href="${esc(r.link[0])}" target="_blank" rel="noopener" style="margin-top:10px">${esc(r.link[1])} ↗</a>` : "") +
     (r.note ? `<div class="note">${esc(r.note)}</div>` : "") + `<button class="act" id="rmRow">Remove from chart</button>`;
   sheet.scrollTop = 0; showSheet(); document.getElementById("rmRow").onclick = () => remove("r:" + r.id);
   const rb = document.getElementById("runRow"); if (rb) rb.addEventListener("click", () => { closeSheet(); runGo(r.id); });
