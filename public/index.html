@@ -195,6 +195,19 @@ pre.tpl{font-family:var(--mono); font-size:12.5px; line-height:1.5; white-space:
 #toast .tf{font-size:13px; margin-top:5px}
 #toast .tf a{font-weight:600; padding:2px 0}
 #toast a{color:inherit}
+.rs-meta{font-size:13px; color:var(--muted); margin:0 0 10px} .rs-meta select{font:inherit; padding:2px 6px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--ink)}
+.rs-sum{font-size:14px; margin:0 0 10px}
+.rs-h{font-family:var(--mono); font-weight:500; font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:18px 0 8px}
+.rs-card{border:1px solid var(--line); border-radius:12px; background:var(--card); padding:14px; margin-bottom:10px; display:flex; flex-direction:column; gap:8px}
+.rs-card p{margin:0; font-size:14px} .rs-card b{font-size:15.5px}
+.rs-top{display:flex; align-items:center; gap:8px} .rs-no{font-family:var(--mono); font-size:11px; background:var(--wire); color:#fff; border-radius:6px; padding:2px 7px}
+.rs-kv span{display:block; font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+.rs-fold summary{cursor:pointer; font-weight:600; font-size:13.5px; padding:4px 0} .rs-fold pre{white-space:pre-wrap; overflow-wrap:anywhere; font-family:var(--mono); font-size:12px; background:var(--row); border:1px solid var(--line); border-radius:9px; padding:10px; margin:6px 0 0}
+.rs-btns{display:flex; flex-wrap:wrap; gap:8px; margin-top:4px}
+.rs-build{height:40px; padding:0 14px; border-radius:10px; border:0; background:var(--wire); color:#fff; font:inherit; font-weight:600; font-size:13.5px; cursor:pointer}
+.rs-build:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
+.rs-card a{font-weight:600; font-size:13.5px}
+
 .qs{display:inline-block; font-family:var(--mono); font-size:10px; font-weight:500; border-radius:5px; padding:1px 5px; margin-right:5px; background:var(--wire); color:#fff; vertical-align:1px}
 .qs.q-done{background:#1f8a5b} .qs.q-failed{background:var(--del)} .qs.q-waiting{background:#a86a00} .qs.q-skipped{background:var(--muted)}
 .qform label{display:block; font-weight:600; font-size:13px; margin:12px 0 6px}
@@ -1167,7 +1180,7 @@ function closeSheet(){ sheet.classList.remove("open"); sheet.setAttribute("aria-
 function openRow(id){
   const r = R(id), [lab, cls] = P[r.s], x = EX[r.id];
   sheet.innerHTML = `<div class="shead"><h4>${esc(r.name)}</h4><button class="x" id="sx" aria-label="Close details">✕</button></div><span class="pill ${cls}">${lab}</span> <span class="pill p-skill">${esc(r.dept.name)}</span>` +
-    (RUNQ[r.id] ? `<button class="go" id="runRow" style="margin:4px 0 2px">Run it</button>` : "") + (RUN[r.id] ? `<button class="act solid ghost" id="dashRow">Or run it inside the dashboard</button>` : "") +
+    (RUNQ[r.id] ? `<button class="go" id="runRow" style="margin:4px 0 2px">Run it</button>` : "") + (RUN[r.id] ? `<button class="act solid ghost" id="dashRow">Or run it inside the dashboard</button>` : "") + (r.id === "sk-adresearch" ? `<button class="act solid ghost" id="resRow">See the latest results</button>` : "") +
     (x ? `<h5>Why it exists</h5><p>${esc(x.why)}</p><h5>What it does, step by step</h5><ol class="steps">${x.steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol><h5>How to use it</h5><p class="use">${esc(useText(r, x))}</p><h5>What you get</h5><p>${esc(x.get)}</p><h5>Good to know</h5><p>${esc(x.know)}</p>` : `<p>${esc(r.what)}</p>`) +
     (r.t === "sched" ? `<h5>Schedule</h5><dl class="kv"><dt>When</dt><dd>${esc(r.when)}</dd><dt>Last run</dt><dd>${esc(r.last)}</dd><dt>Next run</dt><dd>${esc(r.next)}</dd><dt>Approvals</dt><dd>${esc(r.approve)}</dd></dl>` : "") +
     (r.uses.length ? `<h5>Connectors it uses</h5><div class="minis">${r.uses.map(u => `<span class="mini">${esc(C(u).name)}</span>`).join("")}</div>` : "") +
@@ -1176,6 +1189,7 @@ function openRow(id){
   sheet.scrollTop = 0; showSheet(); document.getElementById("rmRow").onclick = () => remove("r:" + r.id);
   const rb = document.getElementById("runRow"); if (rb) rb.addEventListener("click", () => { closeSheet(); runGo(r.id); });
   const dr = document.getElementById("dashRow"); if (dr) dr.onclick = () => inDash(r.id);
+  const rr = document.getElementById("resRow"); if (rr) rr.onclick = openResearch;
 }
 function inDash(id){
   const x = RUN[id]; if (!x) return;
@@ -1207,11 +1221,11 @@ const DESKP = (async () => {
     }
   } catch (e) { DESK = null; }
 })();
-function openInApp(id){
+function openInApp(id, pre){
   return new Promise(async resolve => {
     let done = false; const fin = v => { if (!done) { done = true; resolve(v); } };
     try {
-      const url = "claude://claude.ai/new?q=" + encodeURIComponent(RUNQ[id]);
+      const url = "claude://claude.ai/new?q=" + encodeURIComponent(RUNQ[id] + (pre || ""));
       let plat = "darwin"; try { plat = await DESK.os.platform(); } catch (e) {}
       const cp = plat === "win32" ? DESK.childProcess.spawn("cmd", ["/c", "start", "", url]) : DESK.childProcess.spawn("open", [url]);
       cp.on("error", e => fin(String(e && e.message || e)));
@@ -1248,7 +1262,7 @@ function qWatch(){
 }
 MCPP.then(() => qWatch());
 async function qRefresh(){ if (!MCP) return; try { const r = await MCP.callTool(GS, "get_values", {spreadsheetId:QSHEET, range:"Queue!A2:J500"}, {cache:{refresh:true}}); qTake(r.payload); qWatch(); } catch (e) { QERR = mcpMsg(e); } }
-function openQueue(id){
+function openQueue(id, pre){
   const r = R(id), base = RUNQ[id], needs = /: $/.test(base), opt = !needs && / $/.test(base), last = qLast(id);
   const busy = last && /^(queued|running)$/i.test(last.status) && qFresh(last);
   sheet.innerHTML = `<div class="shead"><h4>Run: ${esc(r.name)}</h4><button class="x" id="sx" aria-label="Close">✕</button></div><div class="qform">` +
@@ -1259,6 +1273,7 @@ function openQueue(id){
     `<p class="err" id="qerr" hidden></p></div><button class="go" id="qgo" style="margin-top:12px">${REAL[id] ? "Yes, run it" : "Run it"}</button>`;
   sheet.scrollTop = 0; showSheet();
   const btn = document.getElementById("qgo"), err = document.getElementById("qerr"), det = document.getElementById("qdet");
+  if (det && pre) { det.value = pre; det.rows = 8; }
   const fail = m => { err.textContent = m; err.hidden = false; btn.disabled = false; btn.textContent = REAL[id] ? "Yes, run it" : "Run it"; };
   btn.onclick = async () => {
     const d = det ? det.value.trim() : "";
@@ -1308,15 +1323,55 @@ function openRuns(){
     `<button class="act solid ghost" id="qref">Refresh</button>`;
   sheet.scrollTop = 0; showSheet(); document.getElementById("qref").onclick = async () => { await MCPP; await qRefresh(); openRuns(); };
 }
-async function runGo(id){
+const rsRoot = () => document.getElementById("runnerBody");
+function rsShow(title, html){ document.getElementById("runnerTitle").textContent = title; rsRoot().innerHTML = html; runner.hidden = false; closeSheet(); }
+function rsClose(){ runner.hidden = true; }
+const rsInApp = () => Boolean(DESK && DESK.childProcess);
+const rsErr = e => mcpMsg(e);
+/* ---------- Ad research results: read from the "Ad Research" tab, shown here, with a Build button per format ---------- */
+const LEADDB = "1dRtECT5FPGC4nPnbTvEyRADrQafibhCezxx2UVOT8b4", ARANGE = "Ad Research!A2:P400";
+const httpsOnly = u => /^https:\/\/\S+$/.test(String(u || "").trim()) ? String(u).trim() : "";
+let RS = {rows:[], run:""};
+function rsRender(){
+  const rows = RS.rows, runs = [...new Set(rows.map(r => String(r[0])))], run = RS.run || runs[runs.length - 1], cur = rows.filter(r => String(r[0]) === run);
+  const concepts = cur.filter(r => /^concept/i.test(r[2] || "")), hooks = cur.filter(r => /^hook/i.test(r[2] || "")), sums = cur.filter(r => /^summary/i.test(r[2] || ""));
+  const date = (cur[0] || [])[1] || "", report = httpsOnly((cur.find(r => httpsOnly(r[14])) || [])[14]);
+  const kv = (l, v) => v ? `<div class="rs-kv"><span>${esc(l)}</span><p>${esc(v)}</p></div>` : "";
+  const fold = (l, v) => v ? `<details class="rs-fold"><summary>${esc(l)}</summary><pre>${esc(v)}</pre></details>` : "";
+  rsShow("Ad research results", `<p class="rs-meta">Round ${esc(run)}${date ? " · " + esc(date) : ""}${runs.length > 1 ? ` · <label for="rsRun">Show round</label> <select id="rsRun">${runs.slice().reverse().map(x => `<option${x === run ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>` : ""}${report ? ` · <a href="${esc(report)}" target="_blank" rel="noopener">Full report ↗</a>` : ""}</p>` +
+    sums.map(r => `<p class="rs-sum">${esc(r[5] || r[4] || "")}</p>`).join("") +
+    `<h5 class="rs-h">Concepts to build</h5>` + (concepts.length ? concepts.map((c, i) => `<div class="rs-card"><div class="rs-top"><span class="rs-no">${esc(c[3] || i + 1)}</span><b>${esc(c[4] || "Concept")}</b></div>${c[5] ? `<p>${esc(c[5])}</p>` : ""}${kv("Why this one", c[6])}${kv("Headline", c[7])}${kv("Main text", c[8])}${kv("Call to action", c[9])}${fold("Image prompt", c[10])}${fold("Infographic prompt", c[11])}${fold("Video script", c[12])}<div class="rs-btns">${c[10] ? `<button class="rs-build" data-b="image" data-i="${i}">Build image</button>` : ""}${c[11] ? `<button class="rs-build" data-b="infographic" data-i="${i}">Build infographic</button>` : ""}${c[12] ? `<button class="rs-build" data-b="video" data-i="${i}">Build video</button>` : ""}</div></div>`).join("") : `<p class="rs-sum">This round has no concepts saved.</p>`) +
+    (hooks.length ? `<h5 class="rs-h">Best hooks found</h5>` + hooks.map(h => { const u = httpsOnly(h[13]); return `<div class="rs-card"><b>${esc(h[4] || "")}</b>${h[5] ? `<p>${esc(h[5])}</p>` : ""}${kv("Why it works", h[6])}${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">Preview the ad ↗</a>` : ""}</div>`; }).join("") : ""));
+  const sel = document.getElementById("rsRun"); if (sel) sel.onchange = () => { RS.run = sel.value; rsRender(); };
+  rsRoot().querySelectorAll(".rs-build").forEach(b => { b.onclick = () => {
+    const c = concepts[+b.dataset.i], kind = b.dataset.b, id = kind === "video" ? "md-video" : "md-image";
+    const text = "Concept: " + (c[4] || "") + ". " + (kind === "video" ? c[12] : kind === "infographic" ? c[11] : c[10]);
+    rsClose(); runGo(id, text + (kind !== "video" && !rsInApp() ? " I approve up to 20 Higgsfield credits for this image." : ""));
+  }; });
+}
+async function openResearch(){
+  rsShow("Ad research results", `<p class="rs-sum">Loading the latest research...</p>`);
+  await MCPP;
+  if (!MCP) return rsShow("Ad research results", `<p class="rs-sum">This view cannot reach your Google Sheet, so the results cannot be shown here. Open the dashboard inside Claude or in its installed app.</p>`);
+  try {
+    const r = await MCP.callTool(GS, "get_values", {spreadsheetId:LEADDB, range:ARANGE}, {cache:{refresh:true}}), p = r && r.payload;
+    RS.rows = ((p && (p.values || (p.content && p.content.values))) || []).filter(x => x && x[0]); RS.run = "";
+  } catch (e) {
+    rsShow("Ad research results", `<p class="rs-sum">${esc(rsErr(e))}</p><button class="rs-build" id="rsRetry">Try again</button>`);
+    const b = document.getElementById("rsRetry"); if (b) b.onclick = openResearch; return;
+  }
+  if (!RS.rows.length) return rsShow("Ad research results", `<p class="rs-sum">No research is saved yet. Run /ad-research first. When it finishes, its concepts and best hooks appear here, each with a Build button.</p>`);
+  rsRender();
+}
+async function runGo(id, pre){
   if (!RUNQ[id]) return;
   if (DESK && DESK.childProcess) {
     const tail = (/[: ]$/.test(RUNQ[id]) ? "Add your details, then press send." : "Press send there and it runs.") + (REAL[id] ? " This one makes real changes." : "");
     toastHtml("Opening a new Claude chat", ["The message box is filled with: " + cmdOf(id), esc(tail)]);
-    const err = await openInApp(id);
+    const err = await openInApp(id, pre);
     if (!err) return;
   }
-  toast.hidden = true; openQueue(id);
+  toast.hidden = true; openQueue(id, pre);
 }
 function launch(id){ closeSheet(); runGo(id); }
 function openDeptRun(did){
