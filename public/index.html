@@ -207,6 +207,14 @@ pre.tpl{font-family:var(--mono); font-size:12.5px; line-height:1.5; white-space:
 .rs-build{height:40px; padding:0 14px; border-radius:10px; border:0; background:var(--wire); color:#fff; font:inherit; font-weight:600; font-size:13.5px; cursor:pointer}
 .rs-build:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
 .rs-card a{font-weight:600; font-size:13.5px}
+.tp-card.on{border-color:var(--wire); box-shadow:0 0 0 1px var(--wire) inset}
+.tp-score{margin-left:auto; white-space:nowrap; font-family:var(--mono); font-size:11.5px; color:var(--muted)} .tp-st{white-space:nowrap; font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; border:1px solid var(--line); border-radius:999px; padding:2px 8px; color:var(--muted)} .tp-st.ok{color:#1c7a45; border-color:#1c7a45}
+.tp-mail{white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; font-size:14px; line-height:1.5; margin:4px 0 0; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--bg, transparent)}
+.tp-pick{display:flex; align-items:center; gap:10px; min-height:44px; font-weight:600; font-size:14.5px; cursor:pointer} .tp-pick input{width:22px; height:22px; accent-color:var(--wire); flex:none}
+.tp-plan textarea{width:100%; box-sizing:border-box; font:inherit; font-size:14px; padding:10px; border-radius:10px; border:1px solid var(--line); background:transparent; color:inherit; resize:vertical}
+.tp-sel{font-weight:600} .tp-hint{font-size:13px; color:var(--muted)} .tp-err{color:var(--del); font-weight:600; font-size:13.5px} .tp-note{color:var(--muted)}
+.rs-build.tp-alt{background:transparent; color:inherit; border:1px solid var(--line)}
+
 
 .qs{display:inline-block; font-family:var(--mono); font-size:10px; font-weight:500; border-radius:5px; padding:1px 5px; margin-right:5px; background:var(--wire); color:#fff; vertical-align:1px}
 .qs.q-done{background:#1f8a5b} .qs.q-failed{background:var(--del)} .qs.q-waiting{background:#a86a00} .qs.q-skipped{background:var(--muted)}
@@ -473,7 +481,7 @@ const EX = {
     know:"Drafts only, one campaign per inbox, 10 emails a day, verified leads only. Leads come from Scraped Brands in Nexa Flow, your source of truth, and each one used gets the tag Email there. Catch-all and guessed emails are left out unless you ask for them. The older command /hormozi-review build campaigns still works and lands here."},
   "sk-hormozi":{why:"This is the start button of your sales process. You give one brief, and the sales manager runs the rest: he briefs the six writers, judges their proposals through Alex Hormozi's published offer rules, and after your approval takes over the campaign side in Instantly.",
     steps:["You send the brief: what the template must say, the finding, and how many templates you need.","He passes that core information to all six writers.","Each writer comes back with one proposal in their own method.","He checks and scores every proposal out of 30, keeps as many as you asked for, and rejects the rest with a reason.","He sends the selected templates to your Slack DM.","You approve the ones that go forward.","He reports where every campaign and inbox stands.","You set the plan: templates, inboxes, new campaigns.","He builds the campaigns in Instantly as drafts.","You review the drafts and switch them on."],
-    use:"Press Run. A box opens with /hormozi-review filled in ready. Add your brief (what the template must say, how many you need) and press Run it. It starts within 15 minutes and the result comes to your Slack DM.", get:"A scorecard and the selected templates in Slack first, then a campaign status report, then draft campaigns in Instantly.",
+    use:"After a round, press Review the templates on this row: you read every template in the dashboard, tick the ones you approve, add your plan and press Approve and build drafts. To start a round, press Run. A box opens with /hormozi-review filled in ready. Add your brief (what the template must say, how many you need) and press Run it. It starts within 15 minutes and the result comes to your Slack DM.", get:"A scorecard and the selected templates in Slack first, then a campaign status report, then draft campaigns in Instantly.",
     know:"If you do not say how many templates you need, he keeps 3. He never activates a campaign unless you tell him to. He applies the published method as a checklist and does not speak as Alex Hormozi. Before every brief he reads the Playbook tab of the Lead Database, where /reply-review and /instantly-improve write what is working. Until campaigns have sent, the Playbook is empty and he judges on the rules only."},
   "sk-status":{why:"Before you decide on new campaigns you need to know what is already running. This report tells you where every inbox stands, so you can choose between adding leads to a running campaign and starting a new one.",
     steps:["Reads every inbox and every campaign in Instantly, fresh, each time.","For each inbox: the campaign on it, its status, how many leads it has, how many were contacted and how many are left.","Estimates when each running campaign finishes at its daily limit.","Lists the inboxes that are free and warmed up, and the ones not ready yet with the reason.","Counts the leads in Nexa Flow, Scraped Brands: how many are ready for email, how many are tagged Email and how many are tagged LinkedIn.","Ends by asking you for the plan: how many templates, inboxes and new campaigns."],
@@ -1180,7 +1188,7 @@ function closeSheet(){ sheet.classList.remove("open"); sheet.setAttribute("aria-
 function openRow(id){
   const r = R(id), [lab, cls] = P[r.s], x = EX[r.id];
   sheet.innerHTML = `<div class="shead"><h4>${esc(r.name)}</h4><button class="x" id="sx" aria-label="Close details">✕</button></div><span class="pill ${cls}">${lab}</span> <span class="pill p-skill">${esc(r.dept.name)}</span>` +
-    (RUNQ[r.id] ? `<button class="go" id="runRow" style="margin:4px 0 2px">Run it</button>` : "") + (RUN[r.id] ? `<button class="act solid ghost" id="dashRow">Or run it inside the dashboard</button>` : "") + (r.id === "sk-adresearch" ? `<button class="act solid ghost" id="resRow">See the latest results</button>` : "") +
+    (RUNQ[r.id] ? `<button class="go" id="runRow" style="margin:4px 0 2px">Run it</button>` : "") + (RUN[r.id] ? `<button class="act solid ghost" id="dashRow">Or run it inside the dashboard</button>` : "") + (r.id === "sk-adresearch" ? `<button class="act solid ghost" id="resRow">See the latest results</button>` : "") + (r.id === "sk-hormozi" || r.id === "sk-instantly" ? `<button class="act solid ghost" id="tplRow">Review the templates</button>` : "") +
     (x ? `<h5>Why it exists</h5><p>${esc(x.why)}</p><h5>What it does, step by step</h5><ol class="steps">${x.steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol><h5>How to use it</h5><p class="use">${esc(useText(r, x))}</p><h5>What you get</h5><p>${esc(x.get)}</p><h5>Good to know</h5><p>${esc(x.know)}</p>` : `<p>${esc(r.what)}</p>`) +
     (r.t === "sched" ? `<h5>Schedule</h5><dl class="kv"><dt>When</dt><dd>${esc(r.when)}</dd><dt>Last run</dt><dd>${esc(r.last)}</dd><dt>Next run</dt><dd>${esc(r.next)}</dd><dt>Approvals</dt><dd>${esc(r.approve)}</dd></dl>` : "") +
     (r.uses.length ? `<h5>Connectors it uses</h5><div class="minis">${r.uses.map(u => `<span class="mini">${esc(C(u).name)}</span>`).join("")}</div>` : "") +
@@ -1190,6 +1198,7 @@ function openRow(id){
   const rb = document.getElementById("runRow"); if (rb) rb.addEventListener("click", () => { closeSheet(); runGo(r.id); });
   const dr = document.getElementById("dashRow"); if (dr) dr.onclick = () => inDash(r.id);
   const rr = document.getElementById("resRow"); if (rr) rr.onclick = openResearch;
+  const tr = document.getElementById("tplRow"); if (tr) tr.onclick = openTemplates;
 }
 function inDash(id){
   const x = RUN[id]; if (!x) return;
@@ -1362,6 +1371,56 @@ async function openResearch(){
   }
   if (!RS.rows.length) return rsShow("Ad research results", `<p class="rs-sum">No research is saved yet. Run /ad-research first. When it finishes, its concepts and best hooks appear here, each with a Build button.</p>`);
   rsRender();
+}
+/* ---------- Template review: read the "Templates" tab, pick the ones to approve, send the decision to /instantly-outreach ---------- */
+const TRANGE = "Templates!A2:L400";
+let TP = {rows:[], run:"", pick:{}, plan:""};
+const tpRuns = () => [...new Set(TP.rows.map(r => String(r[0])))];
+function tpRender(msg){
+  const runs = tpRuns(), run = TP.run || runs[runs.length - 1], cur = TP.rows.filter(r => String(r[0]) === run);
+  const date = (cur[0] || [])[1] || "", brief = (cur[0] || [])[10] || "", done = cur.some(r => /^(approved|not used)$/i.test(String(r[9] || "").trim()));
+  const kv = (l, v) => v ? `<div class="rs-kv"><span>${esc(l)}</span><p>${esc(v)}</p></div>` : "";
+  const inApp = rsInApp();
+  rsShow("Templates to review", `<p class="rs-meta">Round ${esc(run)}${date ? " · " + esc(date) : ""} · ${cur.length} template${cur.length === 1 ? "" : "s"}${runs.length > 1 ? ` · <label for="tpRun">Show round</label> <select id="tpRun">${runs.slice().reverse().map(x => `<option${x === run ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>` : ""}</p>` +
+    (brief ? `<p class="rs-sum"><b>Brief:</b> ${esc(brief)}</p>` : "") +
+    (done ? `<p class="rs-sum tp-note">This round is already decided. You can still read it, or pick templates again for more campaigns.</p>` : "") +
+    cur.map((t, i) => { const st = String(t[9] || "Proposed").trim(), on = !!TP.pick[i];
+      return `<div class="rs-card tp-card${on ? " on" : ""}" data-i="${i}"><div class="rs-top"><span class="rs-no">${esc(t[2] || i + 1)}</span><b>${esc(t[3] || "Template")}</b><span class="tp-score">${t[4] ? esc(t[4]) + " / 30" : ""}</span><span class="tp-st${/^approved$/i.test(st) ? " ok" : ""}">${esc(st)}</span></div>` +
+        kv("Subject A", t[5]) + kv("Subject B", t[6]) + `<div class="rs-kv"><span>Email 1</span><pre class="tp-mail">${esc(t[7] || "")}</pre></div>` + kv("Evidence used", t[8]) + (t[11] ? kv("Message ID", t[11]) : "") +
+        `<label class="tp-pick"><input type="checkbox" data-pick="${i}"${on ? " checked" : ""}> <span>Approve template ${esc(t[2] || i + 1)}</span></label></div>`; }).join("") +
+    `<div class="rs-card tp-plan"><b>Your decision</b><p id="tpSel" class="tp-sel"></p><label class="rs-kv" for="tpPlan"><span>Your plan ${inApp ? "(you can also type it in the chat)" : "(needed)"}</span></label><textarea id="tpPlan" rows="3" placeholder="For example: 2 inboxes, 2 new campaigns, 10 leads each"></textarea>` +
+    `<p class="tp-hint">${inApp ? "A new Claude chat opens with your approval typed in. Press send there. The campaigns are built as drafts only." : "Your approval goes to the run queue and starts within 15 minutes. The campaigns are built as drafts only, and the report comes to your Slack DM."}</p>` +
+    `<p class="tp-err" id="tpErr" ${msg ? "" : "hidden"}>${esc(msg || "")}</p><div class="rs-btns"><button class="rs-build" id="tpGo">Approve and build drafts</button><button class="rs-build tp-alt" id="tpNew">None of these: write a new round</button></div></div>`);
+  const nums = () => cur.map((t, i) => TP.pick[i] ? String(t[2] || i + 1).replace(/[^0-9]/g, "") : "").filter(Boolean);
+  const sel = document.getElementById("tpSel"), plan = document.getElementById("tpPlan");
+  const paint = () => { const n = nums(); sel.textContent = n.length ? "Approved: template " + n.join(" and ") + ". The others stay unused." : "Nothing approved yet. Tick the templates you want above."; };
+  paint(); plan.value = TP.plan; plan.oninput = () => { TP.plan = plan.value; };
+  const rs = document.getElementById("tpRun"); if (rs) rs.onchange = () => { TP.run = rs.value; TP.pick = {}; tpRender(); };
+  document.querySelectorAll("[data-pick]").forEach(c => { c.onchange = () => { TP.pick[+c.dataset.pick] = c.checked; c.closest(".tp-card").classList.toggle("on", c.checked); document.getElementById("tpErr").hidden = true; paint(); }; });
+  const err = m => { const e = document.getElementById("tpErr"); e.textContent = m; e.hidden = false; };
+  document.getElementById("tpGo").onclick = () => {
+    const n = nums(), p = plan.value.trim().replace(/\s+/g, " ");
+    if (!n.length) return err("Tick at least one template first.");
+    if (!inApp && !p) return err("Type your plan first: how many inboxes, campaigns and leads per campaign.");
+    const round = /^R\d+$/.test(run) ? run + ": " : "";
+    const text = "approve " + round + n.join(" and ") + "." + (p ? " Plan: " + p + "." : "") + (!inApp ? " Build without asking again." : "");
+    rsClose(); runGo("sk-instantly", text);
+  };
+  document.getElementById("tpNew").onclick = () => { rsClose(); runGo("sk-hormozi"); };
+}
+async function openTemplates(){
+  rsShow("Templates to review", `<p class="rs-sum">Loading the latest round...</p>`);
+  await MCPP;
+  if (!MCP) return rsShow("Templates to review", `<p class="rs-sum">This view cannot reach your Google Sheet, so the templates cannot be shown here. Open the dashboard inside Claude or in its installed app.</p>`);
+  try {
+    const r = await MCP.callTool(GS, "get_values", {spreadsheetId:LEADDB, range:TRANGE}, {cache:{refresh:true}}), p = r && r.payload;
+    TP.rows = ((p && (p.values || (p.content && p.content.values))) || []).filter(x => x && x[0]); TP.run = ""; TP.pick = {};
+  } catch (e) {
+    rsShow("Templates to review", `<p class="rs-sum">${esc(rsErr(e))}</p><button class="rs-build" id="tpRetry">Try again</button>`);
+    const b = document.getElementById("tpRetry"); if (b) b.onclick = openTemplates; return;
+  }
+  if (!TP.rows.length) return rsShow("Templates to review", `<p class="rs-sum">No round is saved yet. Run /hormozi-review with your brief first. When it finishes, the templates appear here, each with an Approve box.</p>`);
+  tpRender();
 }
 async function runGo(id, pre){
   if (!RUNQ[id]) return;
