@@ -50,6 +50,7 @@ button:focus-visible{outline:2px solid var(--wire); outline-offset:2px}
 .tb.credit .cl{font-family:var(--mono); font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em}
 .tb.credit b{font-family:var(--display); font-size:15px; font-variant-numeric:tabular-nums}
 .tb.credit small{font-family:var(--mono); font-size:10px; color:var(--muted)}
+.tb.credit[hidden]{display:none}
 .tb.credit.low{border-color:var(--del)} .tb.credit.low b{color:var(--del)}
 .tb.credit.off b{color:var(--muted); font-size:12.5px}
 .tb:focus-visible{outline:2px solid var(--wire); outline-offset:2px}
@@ -894,10 +895,10 @@ async function hfLoad(byTap){
   } finally { HF.busy = false; }
 }
 HF.chip.onclick = () => hfLoad(true);
-setTimeout(() => hfLoad(false), 0);
-setInterval(() => { if (document.visibilityState === "visible") hfLoad(false); }, 60000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - HF.last > 15000) hfLoad(false); });
-document.getElementById("runsBtn").onclick = () => { openRuns(); MCPP.then(qRefresh).then(() => { if (sheet.classList.contains("open") && document.getElementById("qref")) openRuns(); }); };
+if (window.NEXA_HOSTED) HF.chip.hidden = true; else setTimeout(() => hfLoad(false), 0);
+setInterval(() => { if (!window.NEXA_HOSTED && document.visibilityState === "visible") hfLoad(false); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!window.NEXA_HOSTED && document.visibilityState === "visible" && Date.now() - HF.last > 15000) hfLoad(false); });
+document.getElementById("runsBtn").onclick = () => { openRuns(); if (HOSTED) return; MCPP.then(qRefresh).then(() => { if (sheet.classList.contains("open") && document.getElementById("qref")) openRuns(); }); };
 const editBtn = document.getElementById("editBtn");
 editBtn.onclick = () => {
   const on = !document.body.classList.contains("edit");
@@ -1207,6 +1208,12 @@ function openInApp(id){
 }
 /* Run queue: a press of Run adds one row to the queue sheet. A scheduled task checks it every 15 minutes, runs the command and reports to Slack. */
 const QSHEET = "1eMUJ43k9_75mbJ6zGR09SDix1eR_Jwrn8QnS8RhlMdI", GS = "Google Sheets";
+/* Hosted on its own server (Railway): Run starts the Claude task at once through /api/run. Inside Claude it uses the 15-minute queue. */
+const HOSTED = window.NEXA_HOSTED || null;
+const HKEY = "nexa-runs-v1";
+function hRuns(){ try { return JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) { return []; } }
+function hSave(list){ try { localStorage.setItem(HKEY, JSON.stringify(list.slice(-30))); } catch (e) {} }
+const safeUrl = u => /^https:\/\/claude\.ai\//.test(String(u || "")) ? String(u) : "";
 let QROWS = [], QERR = "", MCP = null;
 const qCls = st => /^done/i.test(st) ? "q-done" : /^fail/i.test(st) ? "q-failed" : /^wait/i.test(st) ? "q-waiting" : /^skip/i.test(st) ? "q-skipped" : "";
 const qLast = id => { for (let i = QROWS.length - 1; i >= 0; i--) if (QROWS[i].row === id) return QROWS[i]; return null; };
@@ -1231,7 +1238,7 @@ function openQueue(id){
   const r = R(id), base = RUNQ[id], needs = /: $/.test(base), opt = !needs && / $/.test(base), last = qLast(id);
   const busy = last && /^(queued|running)$/i.test(last.status) && qFresh(last);
   sheet.innerHTML = `<div class="shead"><h4>Run: ${esc(r.name)}</h4><button class="x" id="sx" aria-label="Close">✕</button></div><div class="qform">` +
-    `<p class="small" style="margin-top:6px">Runs by itself within 15 minutes. The result comes to your Slack DM and shows on this row.</p><code>${esc(base.trim().length > 160 ? base.trim().slice(0, 160) + "..." : base.trim())}</code>` +
+    `<p class="small" style="margin-top:6px">${HOSTED ? "Starts right away in its own Claude session. The result comes to your Slack DM." : "Runs by itself within 15 minutes. The result comes to your Slack DM and shows on this row."}</p><code>${esc(base.trim().length > 160 ? base.trim().slice(0, 160) + "..." : base.trim())}</code>` +
     (needs || opt ? `<label for="qdet">${needs ? "Your details (needed)" : "Anything to add? (optional)"}</label><textarea id="qdet" rows="4" placeholder="${needs ? "Type the brief, the plan or the details here" : "For example a topic, a brand name or a link"}"></textarea>` : "") +
     (REAL[id] ? `<p class="warn">This one makes real changes (it can publish, post or create things). It will run without asking you again.</p>` : "") +
     (busy ? `<p class="warn">This row is already ${esc(last.status.toLowerCase())}. A second request for the same command is skipped.</p>` : "") +
@@ -1242,7 +1249,21 @@ function openQueue(id){
   btn.onclick = async () => {
     const d = det ? det.value.trim() : "";
     if (needs && !d) { fail("Type your details first."); det.focus(); return; }
-    btn.disabled = true; btn.textContent = "Adding to the queue..."; err.hidden = true;
+    btn.disabled = true; btn.textContent = HOSTED ? "Starting..." : "Adding to the queue..."; err.hidden = true;
+    if (HOSTED) {
+      let res, body = {};
+      try {
+        res = await fetch("/api/run", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json", "X-Requested-With":"nexa-dashboard"}, body:JSON.stringify({row:id, name:r.name, command:(base + d).trim(), real:!!REAL[id]})});
+        try { body = await res.json(); } catch (e) {}
+      } catch (e) { return fail("The server could not be reached. Check your connection and try again. Nothing was started."); }
+      if (!res.ok) return fail(body.message || "The run could not be started.");
+      const link = safeUrl(body.sessionUrl), now = new Date();
+      const list = hRuns(); list.push({row:id, name:r.name, at:now.toISOString(), url:link}); hSave(list);
+      closeSheet();
+      toast.innerHTML = `<div class="tt"><b>Started: ${esc(r.name)}</b><span>Claude is working on it now. The result comes to your Slack DM.</span>${link ? `<span class="tf"><a href="${esc(link)}" target="_blank" rel="noopener">Open the session in Claude ↗</a></span>` : ""}</div><button class="x" id="toastX" aria-label="Close message">✕</button>`;
+      toast.hidden = false; document.getElementById("toastX").onclick = () => { toast.hidden = true; };
+      return;
+    }
     await MCPP;
     if (!MCP) return fail("This view cannot reach your connectors. Open the dashboard inside Claude while signed in.");
     const now = new Date(), stamp = now.toISOString().slice(0, 16).replace("T", " ");
@@ -1259,6 +1280,13 @@ function openQueue(id){
   };
 }
 function openRuns(){
+  if (HOSTED) {
+    const list = hRuns().slice(-12).reverse();
+    sheet.innerHTML = `<div class="shead"><h4>Runs</h4><button class="x" id="sx" aria-label="Close">✕</button></div><p class="small" style="margin-top:6px">Runs you started from this browser. Each one runs in its own Claude session and reports to your Slack DM.</p>` +
+      (list.length ? `<ul class="rlist qlist">` + list.map(q => { const u = safeUrl(q.url); return `<li><b>${esc(q.name || q.row)}</b><small>Started ${esc(String(q.at).slice(0, 16).replace("T", " "))} UTC</small>${u ? `<small><a href="${esc(u)}" target="_blank" rel="noopener">Open the session in Claude ↗</a></small>` : ""}</li>`; }).join("") + `</ul>` : `<p class="small">Nothing has been run from this browser yet.</p>`) +
+      `<a class="go alt" href="/logout" style="margin-top:6px">Sign out</a>`;
+    sheet.scrollTop = 0; showSheet(); return;
+  }
   const rows = QROWS.slice(-12).reverse();
   sheet.innerHTML = `<div class="shead"><h4>Runs</h4><button class="x" id="sx" aria-label="Close">✕</button></div><p class="small" style="margin-top:6px">What you started with a Run button. The queue is checked every 15 minutes.</p>` +
     (QERR ? `<p class="small">${esc(QERR)}</p>` : "") +
