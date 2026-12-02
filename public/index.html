@@ -99,6 +99,8 @@ body.edit .editbar{display:block}
 .grp{font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); margin:4px 2px -2px}
 .row{height:50px; width:100%; display:flex; align-items:center; gap:8px; padding:0 10px; background:var(--row); border:1px solid var(--line); border-radius:11px; cursor:pointer; text-align:left}
 .row .txt{flex:1; min-width:0}
+.resq{display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; height:34px; margin:4px 0 2px; padding:0 10px; border-radius:9px; border:1px solid var(--wire); background:transparent; color:var(--wire); font:inherit; font-weight:600; font-size:12.5px; cursor:pointer}
+.resq .ardate{font-family:var(--mono); font-size:10.5px; font-weight:400; color:var(--muted); white-space:nowrap} .resq .ardate.fresh{color:#1c7a45}
 .row .nm{font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block}
 .row .wh{font-family:var(--mono); font-size:10.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block}
 .mc{width:24px; height:24px; border-radius:7px; display:grid; place-items:center; font-family:var(--display); font-weight:900; font-size:10px; color:#fff; flex:none}
@@ -777,7 +779,8 @@ function render(){
     const rowHtml = r => {
       const chips = r.uses.length ? r.uses.slice(0, 2).map(u => `<span class="mc" style="background:${C(u).color}">${C(u).mono}</span>`).join("") : `<span class="mc none">/</span>`;
       const hit = activeConn && r.uses.includes(activeConn);
-      return `<button class="row${r.s === "plan" ? " isplan" : ""}${hit ? " hit" : activeConn ? " dim" : ""}" data-r="${r.id}">${chips}<span class="txt"><span class="nm">${esc(r.name)}</span><span class="wh">${qBadge(r.id)}${esc(r.when)}</span></span>${RUNQ[r.id] ? `<span class="run" data-run="${r.id}">Run</span>` : ""}<i class="dot d-${r.s}"></i><span class="rm" data-rm="r:${r.id}">✕</span></button>`;
+      return `<button class="row${r.s === "plan" ? " isplan" : ""}${hit ? " hit" : activeConn ? " dim" : ""}" data-r="${r.id}">${chips}<span class="txt"><span class="nm">${esc(r.name)}</span><span class="wh">${qBadge(r.id)}${esc(r.when)}</span></span>${RUNQ[r.id] ? `<span class="run" data-run="${r.id}">Run</span>` : ""}<i class="dot d-${r.s}"></i><span class="rm" data-rm="r:${r.id}">✕</span></button>` +
+        (r.id === "sk-adresearch" ? `<button class="resq" data-resq="ads"><span class="rq1">Review latest results</span><span class="ardate">${esc(arText())}</span></button>` : "");
     };
     html += `<div class="node module${deptW(d) > 410 ? " wide" : ""}" id="dept-${d.id}"><div class="mhead"><span class="num">${di + 1}</span><h3>${esc(d.name)}</h3><span class="count">${count}</span>${d.rows.some(r => rowOn(r) && RUNQ[r.id]) ? `<span class="run" data-rund="${d.id}">Run</span>` : ""}<span class="rmd" data-rm="d:${d.id}">Remove</span></div><p class="mdesc">${esc(d.desc)}</p><div class="rows">` +
       (d.flow
@@ -1341,6 +1344,28 @@ const rsInApp = () => Boolean(DESK && DESK.childProcess) || !HOSTED;
 const rsErr = e => mcpMsg(e);
 /* ---------- Ad research results: read from the "Ad Research" tab, shown here, with a Build button per format ---------- */
 const LEADDB = "1dRtECT5FPGC4nPnbTvEyRADrQafibhCezxx2UVOT8b4", ARANGE = "Ad Research!A2:P400";
+/* Latest ad research round, shown under /ad-research so the date of the results is always visible. */
+let ARL = null;
+function arText(){
+  if (!ARL) return "Loading the date...";
+  if (ARL.err) return "Open to see the rounds";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ARL.date || ""); if (!m) return ARL.round + (ARL.date ? " · " + ARL.date : "");
+  const d = new Date(+m[1], +m[2] - 1, +m[3]), t = new Date(); t.setHours(0, 0, 0, 0);
+  const days = Math.round((t - d) / 864e5), rel = days <= 0 ? "today" : days === 1 ? "yesterday" : days + " days ago";
+  return ARL.round + " · " + d.getDate() + " " + d.toLocaleString("en-GB", {month:"short"}) + " " + m[1] + " · " + rel;
+}
+function arPaint(){ document.querySelectorAll(".ardate").forEach(s => { s.textContent = arText(); s.classList.toggle("fresh", Boolean(ARL && /today|yesterday/.test(arText()))); }); }
+async function arLoad(){
+  try {
+    await MCPP; if (!MCP) { ARL = {err:true}; return arPaint(); }
+    const r = await MCP.callTool(GS, "get_values", {spreadsheetId:LEADDB, range:"Ad Research!A2:B400"}, {cache:{refresh:true}}), p = r && r.payload;
+    const rows = ((p && (p.values || (p.content && p.content.values))) || []).filter(x => x && x[0]);
+    const last = rows[rows.length - 1]; ARL = last ? {round:String(last[0]), date:String(last[1] || "")} : {err:true};
+  } catch (e) { ARL = {err:true}; }
+  arPaint();
+}
+setTimeout(arLoad, 300);
+
 const httpsOnly = u => /^https:\/\/\S+$/.test(String(u || "").trim()) ? String(u).trim() : "";
 let RS = {rows:[], run:""};
 function rsRender(){
@@ -1461,6 +1486,7 @@ function tap(el){
   const si = mod ? STOPS.findIndex(s => s.el === mod.id) : -1;
   if (mod && si > -1 && si !== stop && T.k < 0.55) return go(si);
   if (rm && document.body.classList.contains("edit") && (T.k >= 0.3 || !conn)) return remove(rm.dataset.rm);
+  if (el.closest("[data-resq]")) return openResearch();
   const rn = el.closest("[data-run]"), rd = el.closest("[data-rund]");
   if (rn) return launch(rn.dataset.run);
   if (rd) return openDeptRun(rd.dataset.rund);
