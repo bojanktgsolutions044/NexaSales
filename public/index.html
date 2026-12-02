@@ -292,6 +292,7 @@ body.edit .mhead .count, body.edit .row .dot{display:none}
   <div><div class="ttl">Bojan's AI Operations</div><div class="sub">Snapshot 29 Nov · task changes 1 Dec</div><a class="hlink" href="https://docs.google.com/spreadsheets/d/1dRtECT5FPGC4nPnbTvEyRADrQafibhCezxx2UVOT8b4" target="_blank" rel="noopener">Open the Lead Database sheet ↗</a></div>
   <div class="tools">
     <button class="tb credit" id="hfChip" title="Higgsfield credits left. Tap to refresh." aria-live="polite"><span class="cl">Higgsfield</span><b id="hfVal">...</b><small id="hfSub">credits</small></button>
+    <button class="tb" id="installBtn" hidden>Install app</button>
     <button class="tb" id="runsBtn">Runs</button>
     <button class="tb" id="removedBtn" hidden>Removed (0)</button>
     <button class="tb" id="editBtn" aria-pressed="false">Edit chart</button>
@@ -1473,6 +1474,17 @@ document.addEventListener("keydown", e => { if (!runner.hidden){ if (e.key === "
 window.addEventListener("resize", () => go(stop, false));
 render(); go(0, false);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { render(); go(stop, false); });
+
+/* Install as a Mac app: the Claude desktop app offers it through the desktop capability. The button shows only where installing is possible. */
+(async () => {
+  try {
+    await DESKP; const d = DESK; if (!d || d.fs || !d.install) return;
+    const st = await d.install.state(); if (st !== "available") return;
+    const b = document.getElementById("installBtn"); if (!b) return;
+    b.hidden = false;
+    b.onclick = async () => { try { await d.install.request(); } catch (e) {} const s = await d.install.state().catch(() => ""); if (s !== "available") b.hidden = true; };
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>
