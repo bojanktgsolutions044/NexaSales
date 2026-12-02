@@ -1475,15 +1475,19 @@ window.addEventListener("resize", () => go(stop, false));
 render(); go(0, false);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { render(); go(stop, false); });
 
-/* Install as a Mac app: the Claude desktop app offers it through the desktop capability. The button shows only where installing is possible. */
+/* Install as a Mac app: the Claude desktop app offers it through the desktop capability. The button shows what the app answers, so a missing option can be explained. */
 (async () => {
+  const b = document.getElementById("installBtn"); if (!b) return;
+  const show = (t, on) => { b.textContent = t; b.hidden = false; b.disabled = !on; };
   try {
-    await DESKP; const d = DESK; if (!d || d.fs || !d.install) return;
-    const st = await d.install.state(); if (st !== "available") return;
-    const b = document.getElementById("installBtn"); if (!b) return;
-    b.hidden = false;
-    b.onclick = async () => { try { await d.install.request(); } catch (e) {} const s = await d.install.state().catch(() => ""); if (s !== "available") b.hidden = true; };
-  } catch (e) {}
+    await DESKP; const d = DESK;
+    if (d && d.fs) return;
+    if (!d) { if (/Macintosh|Windows/.test(navigator.userAgent)) show("Install: not offered here", false); return; }
+    if (!d.install) { show("Install: not offered here", false); return; }
+    const st = await d.install.state();
+    if (st === "available") { show("Install app", true); b.onclick = async () => { try { await d.install.request(); } catch (e) { show("Install failed: " + String((e && e.message) || e).slice(0, 40), false); return; } const s = await d.install.state().catch(() => ""); if (s !== "available") show(s === "installed" ? "Installed" : "Install: " + s, false); }; }
+    else show(st === "installed" ? "Installed as app" : "Install: " + st, false);
+  } catch (e) { show("Install: error", false); }
 })();
 </script>
 </body>
