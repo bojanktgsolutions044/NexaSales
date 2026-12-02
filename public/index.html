@@ -1181,7 +1181,7 @@ function showSheet(){ sheet.classList.add("open"); sheet.setAttribute("aria-hidd
 /* How to use a row: inside the installed app Run opens a Claude chat, elsewhere it goes to the queue. */
 function useText(r, x){
   const q = RUNQ[r.id];
-  if (!q || !(DESK && DESK.childProcess)) return x.use;
+  if (!q || HOSTED) return x.use;
   const needs = /: $/.test(q), opt = !needs && / $/.test(q), cmd = q.trim().length > 60 ? "the request" : q.trim();
   return "Press Run. A new Claude chat opens with " + cmd + " already typed. " + (needs ? "Add your details after it, then press send." : opt ? "Press send, or add a detail first (a topic, a brand, a focus)." : "Press send and it starts right away.") + (REAL[r.id] ? " It makes real changes, so read the command before you send." : "");
 }
@@ -1336,7 +1336,7 @@ function openRuns(){
 const rsRoot = () => document.getElementById("runnerBody");
 function rsShow(title, html){ document.getElementById("runnerTitle").textContent = title; rsRoot().innerHTML = html; runner.hidden = false; closeSheet(); }
 function rsClose(){ runner.hidden = true; }
-const rsInApp = () => Boolean(DESK && DESK.childProcess);
+const rsInApp = () => Boolean(DESK && DESK.childProcess) || !HOSTED;
 const rsErr = e => mcpMsg(e);
 /* ---------- Ad research results: read from the "Ad Research" tab, shown here, with a Build button per format ---------- */
 const LEADDB = "1dRtECT5FPGC4nPnbTvEyRADrQafibhCezxx2UVOT8b4", ARANGE = "Ad Research!A2:P400";
@@ -1423,8 +1423,22 @@ async function openTemplates(){
   if (!TP.rows.length) return rsShow("Templates to review", `<p class="rs-sum">No round is saved yet. Run /hormozi-review with your brief first. When it finishes, the templates appear here, each with an Approve box.</p>`);
   tpRender();
 }
+
+/* Run outside the installed app: open a new Claude chat in a new tab with the command typed in (https://claude.ai/new?q=). It must run inside the click, so it is called before any await. */
+const CHATURL = "https://claude.ai/new?q=";
+function openWebChat(id, pre){
+  const a = document.createElement("a"); a.href = CHATURL + encodeURIComponent((RUNQ[id] + (pre || "")).slice(0, 12000)); a.target = "_blank"; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+}
 async function runGo(id, pre){
   if (!RUNQ[id]) return;
+  if (!(DESK && DESK.childProcess) && !HOSTED) {
+    openWebChat(id, pre);
+    const tail = (/[: ]$/.test(RUNQ[id]) ? "Add your details, then press send." : "Press send there and it runs.") + (REAL[id] ? " This one makes real changes." : "");
+    const b = toastHtml("Opened a new Claude chat", ["A new tab opened with: " + cmdOf(id), esc(tail), "Nothing opened? Run it in the background instead. It starts within 15 minutes."], "Run in background");
+    if (b) b.onclick = () => { toast.hidden = true; openQueue(id, pre); };
+    return;
+  }
   if (DESK && DESK.childProcess) {
     const tail = (/[: ]$/.test(RUNQ[id]) ? "Add your details, then press send." : "Press send there and it runs.") + (REAL[id] ? " This one makes real changes." : "");
     toastHtml("Opening a new Claude chat", ["The message box is filled with: " + cmdOf(id), esc(tail)]);
@@ -1436,7 +1450,7 @@ async function runGo(id, pre){
 function launch(id){ closeSheet(); runGo(id); }
 function openDeptRun(did){
   const d = DEPTS.find(x => x.id === did), rs = d.rows.filter(r => rowOn(r) && RUNQ[r.id]);
-  sheet.innerHTML = `<div class="shead"><h4>Run: ${esc(d.name)}</h4><button class="x" id="sx" aria-label="Close">✕</button></div><p class="small" style="margin-top:6px">${DESK && DESK.childProcess ? "Pick one. A new Claude chat opens with the command typed in. Press send there." : "Pick one. It runs by itself within 15 minutes and reports to your Slack DM."}</p><ul class="rlist">` +
+  sheet.innerHTML = `<div class="shead"><h4>Run: ${esc(d.name)}</h4><button class="x" id="sx" aria-label="Close">✕</button></div><p class="small" style="margin-top:6px">${!HOSTED ? "Pick one. A new Claude chat opens with the command typed in. Press send there." : "Pick one. It runs by itself within 15 minutes and reports to your Slack DM."}</p><ul class="rlist">` +
     rs.map(r => `<li><span>${esc(r.name)}<small>${esc(r.sub || (r.t === "sched" ? "Scheduled task" : "Skill"))}</small></span><button class="rgo" data-go="${r.id}">Run</button></li>`).join("") + `</ul>`;
   sheet.scrollTop = 0; showSheet(); sheet.querySelectorAll("[data-go]").forEach(a => a.addEventListener("click", () => { closeSheet(); runGo(a.dataset.go); }));
 }
